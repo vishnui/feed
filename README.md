@@ -2,17 +2,34 @@
 
 A personal YouTube feed ranked for learning instead of engagement. It covers three topics: startups, mechanical engineering, and go-to-market and sales. Clicking a video plays it in an embedded player beside the list.
 
-The whole app is one static file, `index.html`. There is no build step and no server-side code.
+This is a standard [Next.js](https://nextjs.org) App Router project in TypeScript, created with `create-next-app`. It has one page and no server-side code or environment variables: everything runs in the browser.
 
 ## Run it
 
 ```sh
-python3 -m http.server 8000
+npm install
+npm run dev
 ```
 
-Then open <http://localhost:8000>. The page must be served over http or https: YouTube refuses to play inside a page opened as a file.
+Open <http://localhost:3000>. On first load the page asks for a YouTube Data API v3 key and walks through creating one. The key is free and stays in your browser's local storage. Restrict it in Google Cloud to the YouTube Data API and to the addresses you serve the site from, for example `http://localhost:3000/*` and your production domain. The first load uses about 165 of the 10,000 free units a day.
 
-On first load the page asks for a YouTube Data API v3 key and walks through creating one. The key is free, stays in your browser, and should be restricted to the address you serve the page from. The first load uses about 165 of the 10,000 free units a day.
+Other scripts: `npm run build`, `npm start`, `npm run lint`.
+
+## Deploy
+
+The project deploys to Vercel as is. Import the repository and accept the detected Next.js settings. No environment variables are needed.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `app/` | Root layout, the single page, global styles |
+| `components/` | Client components: header, player, feed list, score breakdown, sources and tuning |
+| `lib/seeds.ts` | Topics, the starting channels, and the searches used to find new ones |
+| `lib/scoring.ts` | Feature extraction, the learning score, and the feed re-rank |
+| `lib/youtube.ts` | YouTube Data API calls, refresh, comment evidence, source discovery |
+| `lib/store.ts` | App state, local storage, and the actions components call |
+| `lib/player.ts` | The embedded YouTube player and watch-progress tracking |
 
 ## How ranking works
 
@@ -35,11 +52,11 @@ Shorts, clickbait titles and entertainment categories are penalised. Rating a vi
 
 ## Sources
 
-The 57 starting channels are listed in the `SEEDS` array near the top of the script in `index.html`. Their handles have not been checked against the live API. Any that do not resolve show as "Not found" in the app and can be re-added by link.
+The 57 starting channels are in `lib/seeds.ts`. Their handles have not been checked against the live API. Any that do not resolve show as "Not found" in the app and can be re-added by link.
 
 ## Data
 
-Watch history, ratings, sources and the API key live in the browser's local storage for the address the page is served from. Use **Download my data** before changing browser, port or domain.
+Watch history, ratings, sources and the API key live in the browser's local storage for the address the site is served from. Use **Download my data** before changing browser or domain.
 
 ## Status
 
