@@ -51,16 +51,15 @@ The `/api/youtube` route is public, like the rest of the site. It only forwards 
 
 ## How ranking works
 
-Each video gets a learning score out of 100. The breakdown is shown beside the player, and the weights are adjustable under **Sources & tuning**. Raw view counts and watch time are never used.
+Each video gets a learning score out of 100. The breakdown is shown beside the player, and the weights are adjustable under **Sources & tuning**. Watch time is never used.
 
 | Signal | What it rewards |
 | --- | --- |
 | Depth | 8 to 50 minute videos over clips |
 | Substance | Chapters, reference links, lecture and tutorial formats |
 | On topic | Match to the three topics |
-| Trusted source | A curated weight for each channel |
+| Views | Total views, on a log scale from 1,000 to 1,000,000 |
 | Viewer approval | Likes and comments per view |
-| Freshness | Recency, decaying slowly for fundamentals and faster for sales tactics |
 | Standout | Views relative to that channel's own median |
 | Comment evidence | Top comments that talk about learning or understanding |
 
@@ -70,7 +69,7 @@ Shorts, clickbait titles and entertainment categories are penalised. Rating a vi
 
 ## Sources
 
-The 57 starting channels are in `lib/seeds.ts`. Each is found by handle. A seed can also carry a channel ID and alternative handles, which are tried first; an ID is accepted only if the channel's name matches. Any channel that still does not resolve shows as "Not found" in the app and can be re-added by link.
+The 59 starting channels are in `lib/seeds.ts`. Each is found by handle. A seed can also carry a channel ID and alternative handles, which are tried first; an ID is accepted only if the channel's name matches. Any channel that still does not resolve shows as "Not found" in the app and can be re-added by link.
 
 After correcting a seed, raise `SEED_REV` in the same file so browsers that had marked it "Not found" look it up once more.
 

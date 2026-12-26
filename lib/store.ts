@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { SEEDS, SEED_REV } from "./seeds";
-import { DEFAULT_WEIGHTS, affinityOf, buildFeed, scoreVideo, sourcesByChannel } from "./scoring";
+import { DEFAULT_WEIGHTS, affinityOf, cleanWeights, buildFeed, scoreVideo, sourcesByChannel } from "./scoring";
 import type {
   Affinity,
   Candidate,
@@ -154,7 +154,7 @@ function mergeSeeds() {
     const k = s.h.toLowerCase();
     if (have.has(k) || gone.has(k)) continue;
     if (s.id && (ids.has(s.id) || gone.has(s.id))) continue;
-    S.sources.push({ h: s.h, n: s.n, c: s.c, p: s.p, broad: !!s.broad, note: s.note, seed: 1, st: "new" });
+    S.sources.push({ h: s.h, n: s.n, c: s.c, broad: !!s.broad, note: s.note, seed: 1, st: "new" });
   }
   // The seed list has been corrected since this browser last looked: give
   // seeds it could not find one more lookup.
@@ -193,7 +193,7 @@ function init() {
   S.videos = load<Record<string, Video>>("videos", {});
   S.user = { ...emptyUser(), ...load<Partial<UserData>>("user", {}) };
   const st = load<Partial<Settings>>("settings", {});
-  S.settings = { ...defaultSettings(), ...st, weights: { ...DEFAULT_WEIGHTS, ...(st.weights || {}) } };
+  S.settings = { ...defaultSettings(), ...st, weights: cleanWeights(st.weights) };
   S.meta = { ...S.meta, ...load<Partial<typeof S.meta>>("meta", {}) };
   S.csig = load<Record<string, CommentSignal>>("csig", {});
   mergeSeeds();
@@ -217,7 +217,7 @@ export function findVideo(id: string): Video | null {
 export function sourceFor(v: Video): Source | undefined {
   const src = sourcesByChannel(S.sources)[v.ch];
   if (src) return src;
-  return S.ui.discover ? { c: S.ui.discover.cat, p: 0.4, broad: true, n: v.cn } : undefined;
+  return S.ui.discover ? { c: S.ui.discover.cat, broad: true, n: v.cn } : undefined;
 }
 
 /** Saved or watched videos as scored cards, newest first. */
@@ -393,7 +393,7 @@ export function addSource(query: string, cat: CatKey): boolean {
     setError("That channel is already a source.");
     return false;
   }
-  S.sources.push({ ...p, c: cat, p: 0.7, broad: false, st: "new" });
+  S.sources.push({ ...p, c: cat, broad: false, st: "new" });
   if (handle) S.removed = S.removed.filter((h) => h !== handle);
   S.ui.error = null;
   saveSources();
@@ -429,7 +429,7 @@ export function importData(text: string) {
     if (Array.isArray(d.removed)) S.removed = d.removed;
     if (d.user) S.user = { ...emptyUser(), ...d.user };
     if (d.settings) {
-      S.settings = { ...S.settings, ...d.settings, weights: { ...DEFAULT_WEIGHTS, ...(d.settings.weights || {}) } };
+      S.settings = { ...S.settings, ...d.settings, weights: cleanWeights(d.settings.weights) };
     }
     saveSources();
     saveUser();

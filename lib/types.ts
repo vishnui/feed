@@ -13,8 +13,6 @@ export interface Source {
   n?: string;
   /** Home topic */
   c: CatKey;
-  /** Prior trust, 0 to 1 */
-  p: number;
   /** Covers many subjects, so each video must match the topic on its own */
   broad?: boolean;
   note?: string;
@@ -71,9 +69,8 @@ export type WeightKey =
   | "depth"
   | "substance"
   | "relevance"
-  | "trust"
-  | "approval"
-  | "freshness";
+  | "views"
+  | "approval";
 export type PartKey = WeightKey | "standout" | "comments";
 
 export interface Score {

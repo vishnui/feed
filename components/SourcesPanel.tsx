@@ -24,9 +24,8 @@ const SLIDERS: [WeightKey, string, string][] = [
   ["depth", "Depth", "Favours 8 to 50 minute videos over clips"],
   ["substance", "Substance", "Chapters, references, lecture and tutorial formats"],
   ["relevance", "On topic", "Match to your three topics"],
-  ["trust", "Trusted sources", "Your curated weight for each channel"],
-  ["approval", "Viewer approval", "Likes and discussion per view, not view counts"],
-  ["freshness", "Freshness", "Recency, with slow decay for fundamentals"],
+  ["views", "Views", "Total views, on a log scale from 1,000 to 1,000,000"],
+  ["approval", "Viewer approval", "Likes and discussion per view"],
 ];
 const STATE_LABELS = { ok: "Loaded", new: "Not loaded", missing: "Not found", off: "Paused" };
 
@@ -89,7 +88,7 @@ export default function SourcesPanel() {
       <div className="panel">
         <h2>Ranking weights</h2>
         <p className="small">
-          The learning score is a weighted mix of these signals. Raw view counts and watch time are never used.
+          The learning score is a weighted mix of these signals. Watch time is never used.
         </p>
         <div className="sliders">
           {SLIDERS.map(([k, label, tip]) => (
@@ -220,7 +219,6 @@ export default function SourcesPanel() {
                   <tr>
                     <th>Channel</th>
                     <th>State</th>
-                    <th className="r">Trust</th>
                     <th className="r">Videos</th>
                     <th className="r">Avg score</th>
                     <th />
@@ -229,7 +227,7 @@ export default function SourcesPanel() {
                 <tbody>
                   {S.sources
                     .filter((s) => s.c === k)
-                    .sort((a, b) => b.p - a.p)
+                    .sort((a, b) => (avg[b.id || ""] ?? -1) - (avg[a.id || ""] ?? -1) || (a.n || a.h || "").localeCompare(b.n || b.h || ""))
                     .map((s) => (
                       <SourceRow key={s.id || s.h} s={s} avg={s.id ? avg[s.id] : undefined} />
                     ))}
@@ -294,7 +292,6 @@ function SourceRow({ s, avg }: { s: Source; avg: number | undefined }) {
       <td>
         <span className={"state " + state}>{STATE_LABELS[state]}</span>
       </td>
-      <td className="r num">{s.p.toFixed(2)}</td>
       <td className="r num">{s.nv || 0}</td>
       <td className="r num">{avg != null ? Math.round(avg) : ""}</td>
       <td className="r">

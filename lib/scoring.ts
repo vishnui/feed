@@ -1,4 +1,4 @@
-import { CATS, CAT_KEYS } from "./seeds";
+import { CAT_KEYS } from "./seeds";
 import type {
   Affinity,
   Candidate,
@@ -140,10 +140,19 @@ export const DEFAULT_WEIGHTS: Record<WeightKey, number> = {
   depth: 18,
   substance: 22,
   relevance: 18,
-  trust: 15,
+  views: 15,
   approval: 12,
-  freshness: 5,
 };
+
+/** Stored weights, keeping only the signals that still exist. */
+export function cleanWeights(stored: Partial<Record<string, unknown>> | undefined): Record<WeightKey, number> {
+  const out = { ...DEFAULT_WEIGHTS };
+  for (const k of Object.keys(out) as WeightKey[]) {
+    const x = stored?.[k];
+    if (typeof x === "number" && isFinite(x)) out[k] = x;
+  }
+  return out;
+}
 /** Signals that always contribute and are not exposed as sliders. */
 const FIXED_WEIGHTS = { standout: 5, comments: 5 };
 
@@ -162,6 +171,11 @@ function depthOf(sec: number) {
   if (m <= 120) return 1 - (0.15 * (m - 50)) / 70;
   if (m <= 240) return 0.85 - (0.25 * (m - 120)) / 120;
   return 0.5;
+}
+
+/** Total views on a log scale: 1,000 scores nothing, 1,000,000 or more scores full marks. */
+function viewsOf(views: number) {
+  return clamp((Math.log10(views + 1) - 3) / 3);
 }
 
 const tokens = (t: string) => (t.toLowerCase().match(/[a-z][a-z0-9&-]{3,}/g) || []).filter((w) => !STOP.has(w));
@@ -220,10 +234,9 @@ export function scoreVideo(v: Video, src: Source | undefined, env: ScoreEnv): Sc
         (0.05 * Math.min(v.dl, 1500)) / 1500,
     ),
     relevance: broad ? lex : 0.55 + 0.45 * lex,
-    trust: src ? src.p : 0.4,
+    views: viewsOf(v.v),
     approval,
-    freshness: 0.3 + 0.7 * Math.pow(0.5, days / CATS[cat].halfLife),
-    // Views against this channel's own median, never raw reach.
+    // Views against this channel's own median, so a small channel's best work still stands out.
     standout: src && src.med && days > 21 ? clamp(0.5 + Math.log2((v.v + 1) / (src.med + 1)) / 6) : 0.5,
     comments: commentScore != null ? commentScore : 0.5,
   };

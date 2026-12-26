@@ -10,9 +10,8 @@ const PART_LABELS: Record<PartKey, string> = {
   depth: "Depth",
   substance: "Substance",
   relevance: "On topic",
-  trust: "Trusted source",
+  views: "Views",
   approval: "Viewer approval",
-  freshness: "Freshness",
   standout: "Standout",
   comments: "Comment evidence",
 };
@@ -35,7 +34,7 @@ export default function NowPlaying() {
     if (k === "substance") return (v.chap ? `${v.chap} chapters` : "no chapters") + (v.ref ? `, ${v.ref} refs` : "");
     if (k === "approval") return sc.ratio != null ? (sc.ratio * 100).toFixed(1) + "% liked" : "likes hidden";
     if (k === "comments") return sc.cs != null ? "read" : "not read yet";
-    if (k === "trust") return src ? src.p.toFixed(2) : "";
+    if (k === "views") return fmtNum(v.v);
     return "";
   };
 

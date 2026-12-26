@@ -332,7 +332,7 @@ export async function discover(cat: CatKey, custom?: string) {
       }
     }
     const vids = await fetchDetails([...ids]);
-    const pseudo: Source = { c: cat, p: 0.4, broad: true };
+    const pseudo: Source = { c: cat, broad: true };
     const env = scoreEnv();
     const by: Record<string, DiscoveredChannel> = {};
     for (const v of vids) {
@@ -362,7 +362,7 @@ export function addDiscovered(channelId: string) {
   const d = S.ui.discover;
   const c = d?.chans.find((x) => x.id === channelId);
   if (!d || !c || findSource(channelId)) return;
-  S.sources.push({ id: channelId, n: c.n, c: d.cat, p: 0.7, broad: true, st: "new", note: "Added from search" });
+  S.sources.push({ id: channelId, n: c.n, c: d.cat, broad: true, st: "new", note: "Added from search" });
   for (const x of c.items) S.videos[x.v.id] = x.v;
   d.chans = d.chans.filter((x) => x.id !== channelId);
   saveSources();
