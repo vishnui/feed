@@ -69,9 +69,11 @@ Shorts, clickbait titles and entertainment categories are penalised. Rating a vi
 
 ## Sources
 
-The 59 starting channels are in `lib/seeds.ts`. Each is found by handle. A seed can also carry a channel ID and alternative handles, which are tried first; an ID is accepted only if the channel's name matches. Any channel that still does not resolve shows as "Not found" in the app and can be re-added by link.
+The 59 starting channels are in `lib/seeds.ts`. Each carries a channel ID read from the channel's own YouTube page, and is accepted only if the channel's name matches; handles are the fallback. Any channel that still does not resolve shows as "Not found" in the app and can be re-added by link.
 
-After correcting a seed, raise `SEED_REV` in the same file so browsers that had marked it "Not found" look it up once more.
+The startup and go-to-market lists lean on what top venture firms publish and point to: three of the four channels behind the YC Library's videos (the fourth, Stanford Online, is a general course channel), First Round's own channel (the only one First Round Review embeds more than twice), and the channels of firms such as a16z, Sequoia, Benchmark, Kleiner Perkins, Bessemer, Greylock, Khosla and NFX. S3 and Relentless are hard-tech picks with no venture-firm link.
+
+After changing the list, raise `SEED_REV` in the same file. Browsers then pick up new names and topics, look up any seed they had marked "Not found" once more, and drop any untouched seed named in `RETIRED`, along with its cached videos. Channels you added yourself, and anything saved or watched, stay.
 
 ## Data
 

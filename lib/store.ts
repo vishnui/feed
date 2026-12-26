@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { SEEDS, SEED_REV } from "./seeds";
+import { RETIRED, SEEDS, SEED_REV, seedFor } from "./seeds";
 import { DEFAULT_WEIGHTS, affinityOf, cleanWeights, buildFeed, scoreVideo, sourcesByChannel } from "./scoring";
 import type {
   Affinity,
@@ -147,6 +147,24 @@ export function useStore() {
    Start-up
    ------------------------------------------------------------------ */
 function mergeSeeds() {
+  // The seed list has changed since this browser last looked.
+  if (S.meta.seedRev !== SEED_REV) {
+    retireSeeds();
+    for (const s of S.sources) {
+      const seed = s.seed ? seedFor(s.h) : undefined;
+      if (!seed) continue;
+      // Take the list's current name, topic and note, and give a channel
+      // that could not be found one more lookup.
+      s.n = seed.n;
+      s.c = seed.c;
+      s.broad = !!seed.broad;
+      s.note = seed.note;
+      if (s.st === "missing") s.st = "new";
+    }
+    S.meta.seedRev = SEED_REV;
+    saveSources();
+    saveMeta();
+  }
   const have = new Set(S.sources.map((s) => (s.h || "").toLowerCase()));
   const ids = new Set(S.sources.map((s) => s.id).filter(Boolean));
   const gone = new Set(S.removed);
@@ -156,14 +174,24 @@ function mergeSeeds() {
     if (s.id && (ids.has(s.id) || gone.has(s.id))) continue;
     S.sources.push({ h: s.h, n: s.n, c: s.c, broad: !!s.broad, note: s.note, seed: 1, st: "new" });
   }
-  // The seed list has been corrected since this browser last looked: give
-  // seeds it could not find one more lookup.
-  if (S.meta.seedRev !== SEED_REV) {
-    for (const s of S.sources) if (s.seed && s.st === "missing") s.st = "new";
-    S.meta.seedRev = SEED_REV;
-    saveSources();
-    saveMeta();
+}
+
+/** Drop starting sources that have left the seed list, with their cached videos. Channels the user added stay. */
+function retireSeeds() {
+  const retired = new Set(RETIRED.map((h) => h.toLowerCase()));
+  const out = S.sources.filter((s) => s.seed && retired.has((s.h || "").toLowerCase()));
+  if (!out.length) return;
+  S.sources = S.sources.filter((s) => !out.includes(s));
+  const kept = new Set(S.sources.map((s) => s.id).filter(Boolean));
+  const chans = new Set(out.map((s) => s.id).filter((id) => id && !kept.has(id)));
+  let n = 0;
+  for (const [id, v] of Object.entries(S.videos)) {
+    // Anything saved or watched stays, so Saved and History keep working.
+    if (!chans.has(v.ch) || S.user.saved[id] || S.user.watched[id]) continue;
+    delete S.videos[id];
+    n++;
   }
+  if (n) saveVideos();
 }
 
 export function updateMedians() {
