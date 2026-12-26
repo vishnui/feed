@@ -2,12 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import { CATS, CAT_KEYS } from "@/lib/seeds";
-import { S, quotaUsedToday, setCat, setView, useStore } from "@/lib/store";
+import { QUOTA_CAP, S, quotaLeft, quotaUsedToday, setCat, setView, useStore } from "@/lib/store";
 import type { CatFilter, View } from "@/lib/types";
 import { refresh } from "@/lib/youtube";
 
 export default function Header() {
   useStore();
+  const paused = quotaLeft() <= 0;
   const ref = useRef<HTMLElement>(null);
 
   // The player column sticks just below the header, whose height changes when it wraps.
@@ -51,11 +52,11 @@ export default function Header() {
           ))}
         </nav>
         <span
-          className="quota num"
+          className={"quota num" + (paused ? " paused" : "")}
           id="quota"
-          title="YouTube Data API units used today. The free allowance is 10,000 a day and resets at midnight Pacific."
+          title={`YouTube Data API units this browser has used today. The free allowance is 10,000 a day and resets at midnight Pacific. The app stops sending requests at ${QUOTA_CAP.toLocaleString("en-US")}.`}
         >
-          API {quotaUsedToday().toLocaleString("en-US")} / 10,000
+          API {quotaUsedToday().toLocaleString("en-US")} / 10,000{paused ? " · paused" : ""}
         </span>
         <button className="btn primary" id="refresh" disabled={S.ui.busy} onClick={() => void refresh()}>
           {S.ui.busy ? "Working…" : "Refresh"}

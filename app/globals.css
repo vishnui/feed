@@ -63,6 +63,7 @@ a { color: var(--accent); }
 .dot.gtm { background: var(--cat-gtm); }
 .spacer { flex: 1 1 auto; }
 .quota { color: var(--muted); font-size: 12.5px; }
+.quota.paused { color: var(--warn); }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: var(--radius); cursor: pointer; color: inherit; display: inline-flex; align-items: center; gap: 6px; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }

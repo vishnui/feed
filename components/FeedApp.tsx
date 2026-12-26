@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { saveProgress } from "@/lib/player";
-import { S, useStore } from "@/lib/store";
+import { S, pendingSources, quotaLeft, useStore } from "@/lib/store";
 import { refresh } from "@/lib/youtube";
 import FeedList from "./FeedList";
 import Header from "./Header";
@@ -23,7 +23,9 @@ export default function FeedApp() {
   const ready = version >= 0;
 
   useEffect(() => {
-    if (Date.now() - S.meta.lastRefresh > SIX_HOURS) void refresh();
+    // Refresh when the cache is stale or a source is waiting to be looked up, unless today's cap is spent.
+    const due = Date.now() - S.meta.lastRefresh > SIX_HOURS || pendingSources().length > 0;
+    if (due && quotaLeft() > 0) void refresh();
     window.addEventListener("beforeunload", saveProgress);
     return () => window.removeEventListener("beforeunload", saveProgress);
   }, []);

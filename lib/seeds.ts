@@ -12,8 +12,14 @@ export const CATS: Record<CatKey, { label: string; halfLife: number }> = {
 export const CAT_KEYS = Object.keys(CATS) as CatKey[];
 
 export interface Seed {
-  /** YouTube handle, without the @ */
+  /** YouTube handle, without the @. Also the key a stored source is matched to its seed by, so keep it stable. */
   h: string;
+  /** Channel ID (UC…), tried before any handle. Accepted only if the channel's name matches n or aka. */
+  id?: string;
+  /** Other handles to try before h */
+  alt?: string[];
+  /** Other names the channel goes by, for checking that id points at the right channel */
+  aka?: string[];
   n: string;
   c: CatKey;
   /** Prior trust, 0 to 1 */
@@ -23,18 +29,24 @@ export interface Seed {
   note: string;
 }
 
+/**
+ * Raise this when a seed's id, alt or handle is corrected. Seeds that a
+ * browser had marked "not found" are then looked up once more.
+ */
+export const SEED_REV = 2;
+
 /** Starting sources, chosen for teaching density rather than audience size. */
 export const SEEDS: Seed[] = [
   // Startups
   { h: "ycombinator", n: "Y Combinator", c: "startups", p: 1.0, note: "Startup School lectures, office hours, partner talks" },
-  { h: "stanfordecorner", n: "Stanford eCorner", c: "startups", p: 0.9, note: "Entrepreneurial Thought Leaders lecture series" },
+  { h: "stanfordecorner", id: "UCctkeBNtFIOn7Yl_9TTj_4w", alt: ["ecorner"], aka: ["eCorner"], n: "Stanford eCorner", c: "startups", p: 0.9, note: "Entrepreneurial Thought Leaders lecture series" },
   { h: "LennysPodcast", n: "Lenny's Podcast", c: "startups", p: 0.9, note: "Long operator interviews on product and growth" },
   { h: "AcquiredFM", n: "Acquired", c: "startups", p: 0.85, note: "Multi-hour company histories and strategy" },
   { h: "a16z", n: "a16z", c: "startups", p: 0.75, broad: true, note: "Investor and founder talks" },
   { h: "stanfordgsb", n: "Stanford Graduate School of Business", c: "startups", p: 0.75, broad: true, note: "View From The Top and faculty talks" },
   { h: "sequoiacapital", n: "Sequoia Capital", c: "startups", p: 0.75, note: "Founder interviews and company-building talks" },
   { h: "GreylockVC", n: "Greylock", c: "startups", p: 0.75, note: "Blitzscaling course and founder talks" },
-  { h: "khoslaventures", n: "Khosla Ventures", c: "startups", p: 0.7, note: "Founder advice sessions" },
+  { h: "khoslaventures", id: "UCF92qR15QflJFGO7c_PeT-g", aka: ["Khosla"], n: "Khosla Ventures", c: "startups", p: 0.7, note: "Founder advice sessions" },
   { h: "southparkcommons", n: "South Park Commons", c: "startups", p: 0.7, note: "Zero-to-one founder conversations" },
   { h: "20VC", n: "20VC", c: "startups", p: 0.65, note: "Founder and investor interviews" },
   { h: "PredictableDesigns", n: "Predictable Designs", c: "startups", p: 0.75, note: "Bringing a hardware product to market" },
@@ -57,11 +69,11 @@ export const SEEDS: Seed[] = [
   { h: "ROBRENZ", n: "ROBRENZ", c: "mech", p: 0.8, note: "Precision toolmaking and metrology" },
   { h: "StefanGotteswinter", n: "Stefan Gotteswinter", c: "mech", p: 0.75, note: "Precision machining practice" },
   { h: "ThisOldTony", n: "This Old Tony", c: "mech", p: 0.75, note: "Machining and fabrication technique" },
-  { h: "Lesics", n: "Lesics", c: "mech", p: 0.75, note: "Animated explanations of machines" },
+  { h: "Lesics", id: "UCqZQJ4600a9wIfMPbYc60OQ", aka: ["Sabin", "Learn Engineering"], n: "Lesics", c: "mech", p: 0.75, note: "Animated explanations of machines" },
   { h: "EngineeringMindset", n: "The Engineering Mindset", c: "mech", p: 0.75, note: "How pumps, motors and HVAC systems work" },
   { h: "PracticalEngineeringChannel", n: "Practical Engineering", c: "mech", p: 0.7, note: "Civil and infrastructure engineering with models" },
   { h: "RealEngineering", n: "Real Engineering", c: "mech", p: 0.7, note: "Engineering behind aircraft, vehicles and energy" },
-  { h: "JeremyFieldingSr", n: "Jeremy Fielding", c: "mech", p: 0.75, note: "Motors, mechanisms and robot arms" },
+  { h: "JeremyFieldingSr", id: "UC_SLthyNX_ivd-dmsFgmJVg", alt: ["Jeremy_Fielding"], n: "Jeremy Fielding", c: "mech", p: 0.75, note: "Motors, mechanisms and robot arms" },
   { h: "TomStantonEngineering", n: "Tom Stanton", c: "mech", p: 0.7, note: "Test-driven mechanical experiments" },
   { h: "CNCKitchen", n: "CNC Kitchen", c: "mech", p: 0.75, note: "Measured tests of printed parts and materials" },
   { h: "TITANSofCNC", n: "TITANS of CNC", c: "mech", p: 0.65, note: "CNC machining academy" },
@@ -73,7 +85,7 @@ export const SEEDS: Seed[] = [
   { h: "WinningByDesign", n: "Winning by Design", c: "gtm", p: 0.95, note: "Whiteboard lessons on the SaaS revenue model" },
   { h: "UnusualVentures", n: "Unusual Ventures", c: "gtm", p: 0.9, note: "Founder-led sales and early go-to-market" },
   { h: "SaaStr", n: "SaaStr", c: "gtm", p: 0.85, note: "Conference talks by revenue leaders" },
-  { h: "GTMnow", n: "GTMnow", c: "gtm", p: 0.85, note: "Go-to-market operator interviews" },
+  { h: "GTMnow", id: "UCGQM23b5lZbcfLtHAe87J_A", alt: ["GTM_now"], aka: ["GTM"], n: "GTMnow", c: "gtm", p: 0.85, note: "Go-to-market operator interviews" },
   { h: "Stage2Capital", n: "Stage 2 Capital", c: "gtm", p: 0.85, note: "Mark Roberge on the science of scaling" },
   { h: "AprilDunford", n: "April Dunford", c: "gtm", p: 0.9, note: "Positioning for B2B products" },
   { h: "ForceManagement", n: "Force Management", c: "gtm", p: 0.75, note: "Enterprise qualification and value messaging" },
@@ -106,4 +118,10 @@ export const DISCOVER: Record<CatKey, string[]> = {
     "B2B sales discovery call framework",
     "go to market strategy pricing positioning talk",
   ],
+};
+
+/** The seed a stored source came from, if any. */
+export const seedFor = (handle?: string) => {
+  const k = (handle || "").toLowerCase();
+  return k ? SEEDS.find((s) => s.h.toLowerCase() === k) : undefined;
 };

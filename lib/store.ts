@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { SEEDS } from "./seeds";
+import { SEEDS, SEED_REV } from "./seeds";
 import { DEFAULT_WEIGHTS, affinityOf, buildFeed, scoreVideo, sourcesByChannel } from "./scoring";
 import type {
   Affinity,
@@ -37,7 +37,7 @@ export const S = {
   videos: {} as Record<string, Video>,
   user: emptyUser(),
   settings: defaultSettings(),
-  meta: { lastRefresh: 0, day: "", used: 0 },
+  meta: { lastRefresh: 0, day: "", used: 0, seedRev: 0 },
   csig: {} as Record<string, CommentSignal>,
   ui: {
     cat: "all" as CatFilter,
@@ -148,12 +148,21 @@ export function useStore() {
    ------------------------------------------------------------------ */
 function mergeSeeds() {
   const have = new Set(S.sources.map((s) => (s.h || "").toLowerCase()));
+  const ids = new Set(S.sources.map((s) => s.id).filter(Boolean));
   const gone = new Set(S.removed);
   for (const s of SEEDS) {
     const k = s.h.toLowerCase();
-    if (!have.has(k) && !gone.has(k)) {
-      S.sources.push({ h: s.h, n: s.n, c: s.c, p: s.p, broad: !!s.broad, note: s.note, seed: 1, st: "new" });
-    }
+    if (have.has(k) || gone.has(k)) continue;
+    if (s.id && (ids.has(s.id) || gone.has(s.id))) continue;
+    S.sources.push({ h: s.h, n: s.n, c: s.c, p: s.p, broad: !!s.broad, note: s.note, seed: 1, st: "new" });
+  }
+  // The seed list has been corrected since this browser last looked: give
+  // seeds it could not find one more lookup.
+  if (S.meta.seedRev !== SEED_REV) {
+    for (const s of S.sources) if (s.seed && s.st === "missing") s.st = "new";
+    S.meta.seedRev = SEED_REV;
+    saveSources();
+    saveMeta();
   }
 }
 
@@ -246,6 +255,13 @@ export function averageScores(): Record<string, number> {
 
 export const pacificDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 export const quotaUsedToday = () => (S.meta.day === pacificDay() ? S.meta.used : 0);
+
+/** YouTube allows 10,000 units a day. The app stops itself here to leave a margin. */
+export const QUOTA_CAP = 9500;
+/** Units this browser may still spend today before the app stops sending requests. */
+export const quotaLeft = () => Math.max(0, QUOTA_CAP - quotaUsedToday());
+/** Sources that have not been looked up on YouTube yet. */
+export const pendingSources = () => S.sources.filter((s) => !s.off && !s.up && s.st !== "missing");
 
 /* ------------------------------------------------------------------
    Actions
@@ -348,6 +364,7 @@ export function removeSource(key: string) {
   const s = findSource(key);
   if (!s) return;
   if (s.h) S.removed.push(s.h.toLowerCase());
+  if (s.id) S.removed.push(s.id);
   S.sources = S.sources.filter((x) => x !== s);
   saveSources();
   notify();

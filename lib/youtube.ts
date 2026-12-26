@@ -1,9 +1,12 @@
-import { DISCOVER } from "./seeds";
+import { DISCOVER, seedFor } from "./seeds";
 import { clamp, ingest, scoreVideo, sourcesByChannel, type YtVideoItem } from "./scoring";
 import {
+  QUOTA_CAP,
   S,
   findSource,
   notify,
+  pendingSources,
+  quotaUsedToday,
   rankFeed,
   saveComments,
   saveMeta,
@@ -37,7 +40,23 @@ interface ApiErrorBody {
   error?: { message?: string; status?: string; errors?: { reason?: string }[] };
 }
 
+/** Units for requests that have been sent but not yet answered. */
+let inFlight = 0;
+
 async function yt<T>(path: string, params: Record<string, string | number | undefined>, cost: number): Promise<T> {
+  // Refuse anything that would take today's use past the cap, counting requests still in the air.
+  if (quotaUsedToday() + inFlight + cost > QUOTA_CAP) {
+    throw new ApiError("quotaCap", "Daily quota cap reached.");
+  }
+  inFlight += cost;
+  try {
+    return await send<T>(path, params, cost);
+  } finally {
+    inFlight -= cost;
+  }
+}
+
+async function send<T>(path: string, params: Record<string, string | number | undefined>, cost: number): Promise<T> {
   const u = new URL(API + path, location.origin);
   for (const k of Object.keys(params)) {
     const v = params[k];
@@ -72,6 +91,9 @@ function explain(e: unknown): string {
   if (!(e instanceof ApiError)) return "Something went wrong: " + (e instanceof Error ? e.message : String(e));
   const m = (e.message || "").toLowerCase();
   if (e.reason === "network") return e.message;
+  if (e.reason === "quotaCap") {
+    return `Stopped to stay under ${QUOTA_CAP.toLocaleString("en-US")} of the 10,000 YouTube API units for today (${quotaUsedToday().toLocaleString("en-US")} used). No more requests will be sent until the count resets at midnight Pacific time. Cached videos still work.`;
+  }
   if (e.reason === "upstream") return "The server could not reach the YouTube API. Try again in a moment.";
   if (/quota|ratelimit|dailylimit/i.test(e.reason)) {
     return "Today's YouTube API allowance is used up. It resets at midnight Pacific time. Cached videos still work.";
@@ -102,7 +124,7 @@ function fail(e: unknown) {
 /** Errors that will repeat on every call, so the whole run should stop. */
 function isFatal(e: unknown): boolean {
   if (!(e instanceof ApiError)) return true;
-  if (e.reason === "network" || e.reason === "keyMissing" || e.reason === "upstream") return true;
+  if (["network", "keyMissing", "upstream", "quotaCap"].includes(e.reason)) return true;
   if (e.status === 400 && /key/i.test(e.message || "")) return true;
   return e.status === 403 && !/commentsDisabled|playlist|videoNotFound|forbidden$/i.test(e.reason);
 }
@@ -134,12 +156,33 @@ interface ChannelList {
   }[];
 }
 
+const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Does a channel title look like one of the names we expect? Guards against a wrong ID in the seed list. */
+function nameFits(title: string, names: string[]) {
+  const t = plain(title);
+  return !!t && names.map(plain).some((n) => n && (t.includes(n) || n.includes(t)));
+}
+
 async function resolveSource(s: Source) {
-  const p: Record<string, string | number> = { part: "snippet,contentDetails,statistics", maxResults: 1 };
-  if (s.id) p.id = s.id;
-  else p.forHandle = "@" + s.h;
-  const j = await yt<ChannelList>("channels", p, 1);
-  const it = j.items?.[0];
+  const seed = s.seed ? seedFor(s.h) : undefined;
+  // Ways to find the channel, most reliable first. Each costs one unit and we stop at the first hit.
+  const tries: { by: Record<string, string>; names?: string[] }[] = [];
+  if (s.id) tries.push({ by: { id: s.id } });
+  else {
+    if (seed?.id) tries.push({ by: { id: seed.id }, names: [seed.n, ...(seed.aka || [])] });
+    for (const h of seed?.alt || []) tries.push({ by: { forHandle: "@" + h } });
+    if (s.h) tries.push({ by: { forHandle: "@" + s.h } });
+  }
+  let it: NonNullable<ChannelList["items"]>[number] | undefined;
+  for (const t of tries) {
+    const j = await yt<ChannelList>("channels", { part: "snippet,contentDetails,statistics", maxResults: 1, ...t.by }, 1);
+    const hit = j.items?.[0];
+    if (hit && (!t.names || nameFits(hit.snippet.title, t.names))) {
+      it = hit;
+      break;
+    }
+  }
   if (!it) {
     s.st = "missing";
     return;
@@ -195,7 +238,7 @@ export async function refresh() {
   S.ui.error = null;
   notify(false);
   try {
-    const todo = S.sources.filter((s) => !s.off && !s.up && s.st !== "missing");
+    const todo = pendingSources();
     if (todo.length) {
       setStatus(`Finding ${todo.length} channels…`);
       await pool(todo, 6, resolveSource);

@@ -14,6 +14,8 @@ npm run dev
 
 Open <http://localhost:3000>. The first load uses about 165 of the 10,000 free units a day.
 
+The app stops sending YouTube requests once a browser's count for the day would pass 9,500 units, and starts again when the count resets at midnight Pacific time. The count is kept per browser, so it does not see units spent from other browsers or devices. For a limit that covers everything, lower the "Queries per day" quota for the API in the Google Cloud console.
+
 Other scripts: `npm run build`, `npm start`, `npm run lint`.
 
 ## API key
@@ -68,7 +70,9 @@ Shorts, clickbait titles and entertainment categories are penalised. Rating a vi
 
 ## Sources
 
-The 57 starting channels are in `lib/seeds.ts`. Their handles have not been checked against the live API. Any that do not resolve show as "Not found" in the app and can be re-added by link.
+The 57 starting channels are in `lib/seeds.ts`. Each is found by handle. A seed can also carry a channel ID and alternative handles, which are tried first; an ID is accepted only if the channel's name matches. Any channel that still does not resolve shows as "Not found" in the app and can be re-added by link.
+
+After correcting a seed, raise `SEED_REV` in the same file so browsers that had marked it "Not found" look it up once more.
 
 ## Data
 
