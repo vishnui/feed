@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning feed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a fixed workbench. Player and "why this ranked" stay put on the left, the ranked list scrolls on the right. */
+:root {
+  --bg: #eef1f0;
+  --surface: #ffffff;
+  --sunken: #e4e9e7;
+  --ink: #16201d;
+  --muted: #5b6a65;
+  --line: #d3dbd8;
+  --accent: #1d4ed8;
+  --accent-ink: #ffffff;
+  --good: #1d7a4f;
+  --warn: #a15c07;
+  --bad: #b3261e;
+  --cat-startups: #6d3fc4;
+  --cat-mech: #b4540a;
+  --cat-gtm: #0f766e;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius: 6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1413; --surface: #171e1c; --sunken: #1e2725; --ink: #e5ecea; --muted: #93a29d; --line: #2a3532;
+    --accent: #8fb0ff; --accent-ink: #0b1220; --good: #5fc796; --warn: #e2a550; --bad: #f2867f;
+    --cat-startups: #b79cf2; --cat-mech: #f0a05e; --cat-gtm: #5cc9bd;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1413; --surface: #171e1c; --sunken: #1e2725; --ink: #e5ecea; --muted: #93a29d; --line: #2a3532;
+  --accent: #8fb0ff; --accent-ink: #0b1220; --good: #5fc796; --warn: #e2a550; --bad: #f2867f;
+  --cat-startups: #b79cf2; --cat-mech: #f0a05e; --cat-gtm: #5cc9bd;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-body); }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Header */
+.top { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1560px; margin: 0 auto; padding: 10px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.brand { font: 600 20px/1 var(--font-display); letter-spacing: .01em; margin: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab { border: 1px solid transparent; background: none; padding: 6px 10px; border-radius: var(--radius); cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.tab:hover { background: var(--sunken); color: var(--ink); }
+.tab[aria-pressed="true"] { background: var(--sunken); color: var(--ink); border-color: var(--line); font-weight: 500; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.startups { background: var(--cat-startups); } .dot.mech { background: var(--cat-mech); } .dot.gtm { background: var(--cat-gtm); }
+.spacer { flex: 1 1 auto; }
+.quota { color: var(--muted); font-size: 12.5px; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: var(--radius); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.btn.small { padding: 3px 8px; font-size: 13px; }
+.btn[disabled] { opacity: .55; cursor: default; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 500; }
+
+.notice { max-width: 1560px; margin: 12px auto 0; padding: 0 20px; }
+.notice > div { border: 1px solid var(--line); border-left: 4px solid var(--warn); background: var(--surface); border-radius: var(--radius); padding: 10px 14px; }
+.notice.error > div { border-left-color: var(--bad); }
+.notice code, .setup code { font-family: var(--font-mono); font-size: 13px; background: var(--sunken); padding: 1px 5px; border-radius: 3px; }
+
+/* Workbench */
+.bench { max-width: 1560px; margin: 0 auto; padding: 16px 20px 40px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr); gap: 24px; align-items: start; }
+.stage { position: sticky; top: calc(var(--top-h, 56px) + 12px); display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - var(--top-h, 56px) - 24px); overflow-y: auto; }
+.player { aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; position: relative; flex: none; }
+.player iframe, .player > div { width: 100%; height: 100%; border: 0; display: block; }
+.poster { position: absolute; inset: 0; border: 0; padding: 0; background: #000 center / cover no-repeat; cursor: pointer; width: 100%; height: 100%; }
+.poster span { position: absolute; left: 16px; bottom: 16px; background: rgba(0,0,0,.72); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 500; }
+.poster.empty { cursor: default; display: grid; place-items: center; color: #b9c4c0; }
+.now { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.now h2 { font: 600 19px/1.25 var(--font-display); margin: 0; text-wrap: balance; }
+.meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask { border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.why { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; gap: 5px 10px; align-items: center; font-size: 13px; }
+.why .bar { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; }
+.why .bar i { display: block; height: 100%; background: var(--accent); }
+.why .bar.neg i { background: var(--bad); }
+.why-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.why-head strong { font: 600 15px var(--font-display); }
+.big-score { font: 500 22px var(--font-mono); }
+.small { font-size: 12.5px; color: var(--muted); }
+
+/* Feed */
+.list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 10px; }
+.list-head h2 { font: 600 17px var(--font-display); margin: 0; }
+.feed { display: flex; flex-direction: column; gap: 8px; }
+.card { display: grid; grid-template-columns: 152px minmax(0, 1fr) max-content; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; cursor: pointer; text-align: left; width: 100%; }
+.card:hover { border-color: var(--muted); }
+.card.current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.thumb { position: relative; aspect-ratio: 16 / 9; background: var(--sunken); border-radius: 4px; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .dur { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.8); color: #fff; font: 12px var(--font-mono); padding: 1px 5px; border-radius: 3px; }
+.thumb .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+.card .title { display: block; font: 500 14.5px/1.3 var(--font-body); margin: 0 0 4px; overflow-wrap: anywhere; }
+.card .meta { font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip { font-size: 11.5px; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; color: var(--muted); white-space: nowrap; }
+.chip.good { color: var(--good); border-color: currentColor; }
+.chip.warn { color: var(--warn); border-color: currentColor; }
+.chip.explore { color: var(--accent); border-color: currentColor; }
+.score { width: 44px; text-align: center; align-self: start; }
+.score b { display: block; font: 500 17px var(--font-mono); }
+.score .bar { height: 4px; background: var(--sunken); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+.score .bar i { display: block; height: 100%; background: var(--good); }
+.empty { border: 1px dashed var(--line); border-radius: var(--radius); padding: 24px; color: var(--muted); text-align: center; }
+
+/* Panels */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.panel + .panel { margin-top: 12px; }
+.panel h2 { font: 600 17px var(--font-display); margin: 0 0 8px; }
+.panel h3 { font: 600 14px var(--font-body); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+.setup ol { margin: 8px 0 12px; padding-left: 20px; max-width: 65ch; }
+.setup li { margin: 4px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field { border: 1px solid var(--line); background: var(--bg); border-radius: var(--radius); padding: 6px 10px; min-width: 0; }
+.field.grow { flex: 1 1 220px; }
+table.src { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.src th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+table.src td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.src td.r, table.src th.r { text-align: right; }
+.tablewrap { overflow-x: auto; }
+.state { font-size: 12px; border-radius: 999px; padding: 0 7px; border: 1px solid currentColor; white-space: nowrap; }
+.state.ok { color: var(--good); } .state.new { color: var(--muted); } .state.missing { color: var(--bad); } .state.off { color: var(--muted); }
+.sliders { display: grid; grid-template-columns: max-content minmax(80px, 1fr) 3ch; gap: 6px 12px; align-items: center; font-size: 13.5px; }
+.sliders input[type=range] { width: 100%; accent-color: var(--accent); }
+.status { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+
+@media (max-width: 980px) {
+  .bench { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 12px 16px 32px; }
+  .stage { position: static; max-height: none; overflow: visible; }
+  .player { position: sticky; top: 0; z-index: 15; }
+  .top { position: static; }
+  .top-in { padding: 10px 16px; }
+  .notice { padding: 0 16px; }
+}
+@media (max-width: 480px) {
+  .card { grid-template-columns: 112px minmax(0, 1fr); }
+  .card .score { grid-column: 1 / -1; width: auto; display: flex; align-items: center; gap: 8px; }
+  .card .score .bar { flex: 1; margin: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { .why .bar i, .score .bar i { transition: width .25s ease; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <h1 class="brand">Learning feed</h1>
+    <nav class="tabs" id="cats" aria-label="Topic"></nav>
+    <span class="spacer"></span>
+    <nav class="tabs" id="views" aria-label="View"></nav>
+    <span class="quota num" id="quota" title="YouTube Data API units used today. The free allowance is 10,000 a day and resets at midnight Pacific."></span>
+    <button class="btn primary" id="refresh" data-act="refresh">Refresh</button>
+  </div>
+</header>
+<div id="notices"></div>
+<main class="bench">
+  <section class="stage" aria-label="Player">
+    <div class="player" id="player"></div>
+    <div id="now"></div>
+  </section>
+  <section id="side" aria-live="polite"></section>
+</main>
+
+<script>
+'use strict';
+/* ============================================================
+   1. Sources. Curated for teaching density, not audience size.
+      h = YouTube handle, p = prior trust (0..1), broad = channel
+      covers many subjects, so each video must match the topic.
+   ============================================================ */
+const CATS = {
+  startups: { label: 'Startups', halfLife: 900 },
+  mech:     { label: 'Mechanical engineering', halfLife: 2600 },
+  gtm:      { label: 'Go-to-market & sales', halfLife: 600 }
+};
+const CAT_KEYS = Object.keys(CATS);
+const SEEDS = [
+  // Startups
+  { h: 'ycombinator', n: 'Y Combinator', c: 'startups', p: 1.0, note: 'Startup School lectures, office hours, partner talks' },
+  { h: 'stanfordecorner', n: 'Stanford eCorner', c: 'startups', p: 0.9, note: 'Entrepreneurial Thought Leaders lecture series' },
+  { h: 'LennysPodcast', n: "Lenny's Podcast", c: 'startups', p: 0.9, note: 'Long operator interviews on product and growth' },
+  { h: 'AcquiredFM', n: 'Acquired', c: 'startups', p: 0.85, note: 'Multi-hour company histories and strategy' },
+  { h: 'a16z', n: 'a16z', c: 'startups', p: 0.75, broad: true, note: 'Investor and founder talks' },
+  { h: 'stanfordgsb', n: 'Stanford Graduate School of Business', c: 'startups', p: 0.75, broad: true, note: 'View From The Top and faculty talks' },
+  { h: 'sequoiacapital', n: 'Sequoia Capital', c: 'startups', p: 0.75, note: 'Founder interviews and company-building talks' },
+  { h: 'GreylockVC', n: 'Greylock', c: 'startups', p: 0.75, note: 'Blitzscaling course and founder talks' },
+  { h: 'khoslaventures', n: 'Khosla Ventures', c: 'startups', p: 0.7, note: 'Founder advice sessions' },
+  { h: 'southparkcommons', n: 'South Park Commons', c: 'startups', p: 0.7, note: 'Zero-to-one founder conversations' },
+  { h: '20VC', n: '20VC', c: 'startups', p: 0.65, note: 'Founder and investor interviews' },
+  { h: 'PredictableDesigns', n: 'Predictable Designs', c: 'startups', p: 0.75, note: 'Bringing a hardware product to market' },
+  { h: 'Asianometry', n: 'Asianometry', c: 'startups', p: 0.75, broad: true, note: 'Researched histories of hardware industries and companies' },
+  { h: 'slidebean', n: 'Slidebean', c: 'startups', p: 0.55, note: 'Startup post-mortems and fundraising explainers' },
+  // Mechanical engineering
+  { h: 'TheEfficientEngineer', n: 'The Efficient Engineer', c: 'mech', p: 1.0, note: 'Animated fundamentals: stress, fatigue, FEA, fluids' },
+  { h: 'dgelbart', n: 'Dan Gelbart', c: 'mech', p: 0.95, note: 'Building Prototypes series on design and fabrication' },
+  { h: 'TheFACTsofMechanicalDesign', n: 'The FACTs of Mechanical Design', c: 'mech', p: 0.9, note: 'Flexures and precision machine design lectures' },
+  { h: 'AppliedScience', n: 'Applied Science', c: 'mech', p: 0.9, note: 'Rigorous build-and-measure experiments' },
+  { h: 'BreakingTaps', n: 'Breaking Taps', c: 'mech', p: 0.9, note: 'Machining, materials and microfabrication' },
+  { h: 'machinethinking', n: 'Machine Thinking', c: 'mech', p: 0.9, note: 'Origins of precision and machine tools' },
+  { h: 'engineerguyvideo', n: 'engineerguy', c: 'mech', p: 0.85, note: 'Bill Hammack on how manufactured things work' },
+  { h: 'mitocw', n: 'MIT OpenCourseWare', c: 'mech', p: 0.9, broad: true, note: 'Full university courses, filtered to these topics' },
+  { h: '1234jhanson', n: 'Jeff Hanson', c: 'mech', p: 0.85, note: 'Statics, dynamics and mechanics of materials lectures' },
+  { h: 'Eigensteve', n: 'Steve Brunton', c: 'mech', p: 0.8, broad: true, note: 'Dynamics, control and fluids lectures' },
+  { h: 'BrianBDouglas', n: 'Brian Douglas', c: 'mech', p: 0.8, note: 'Control systems lectures' },
+  { h: 'NewMind', n: 'New Mind', c: 'mech', p: 0.8, note: 'Deep histories of engineered technology' },
+  { h: 'StuffMadeHere', n: 'Stuff Made Here', c: 'mech', p: 0.8, note: 'Ambitious builds with the design reasoning shown' },
+  { h: 'ROBRENZ', n: 'ROBRENZ', c: 'mech', p: 0.8, note: 'Precision toolmaking and metrology' },
+  { h: 'StefanGotteswinter', n: 'Stefan Gotteswinter', c: 'mech', p: 0.75, note: 'Precision machining practice' },
+  { h: 'ThisOldTony', n: 'This Old Tony', c: 'mech', p: 0.75, note: 'Machining and fabrication technique' },
+  { h: 'Lesics', n: 'Lesics', c: 'mech', p: 0.75, note: 'Animated explanations of machines' },
+  { h: 'EngineeringMindset', n: 'The Engineering Mindset', c: 'mech', p: 0.75, note: 'How pumps, motors and HVAC systems work' },
+  { h: 'PracticalEngineeringChannel', n: 'Practical Engineering', c: 'mech', p: 0.7, note: 'Civil and infrastructure engineering with models' },
+  { h: 'RealEngineering', n: 'Real Engineering', c: 'mech', p: 0.7, note: 'Engineering behind aircraft, vehicles and energy' },
+  { h: 'JeremyFieldingSr', n: 'Jeremy Fielding', c: 'mech', p: 0.75, note: 'Motors, mechanisms and robot arms' },
+  { h: 'TomStantonEngineering', n: 'Tom Stanton', c: 'mech', p: 0.7, note: 'Test-driven mechanical experiments' },
+  { h: 'CNCKitchen', n: 'CNC Kitchen', c: 'mech', p: 0.75, note: 'Measured tests of printed parts and materials' },
+  { h: 'TITANSofCNC', n: 'TITANS of CNC', c: 'mech', p: 0.65, note: 'CNC machining academy' },
+  { h: 'nyccnc', n: 'NYC CNC', c: 'mech', p: 0.7, note: 'Running a machine shop, CAM and fixturing' },
+  { h: 'EngineeringExplained', n: 'Engineering Explained', c: 'mech', p: 0.7, note: 'Automotive engineering on a whiteboard' },
+  { h: 'TechIngredients', n: 'Tech Ingredients', c: 'mech', p: 0.75, note: 'Long-form experimental engineering' },
+  // Go-to-market and sales
+  { h: '30MPC', n: "30 Minutes to President's Club", c: 'gtm', p: 1.0, note: 'Tactical sales plays with real talk tracks' },
+  { h: 'WinningByDesign', n: 'Winning by Design', c: 'gtm', p: 0.95, note: 'Whiteboard lessons on the SaaS revenue model' },
+  { h: 'UnusualVentures', n: 'Unusual Ventures', c: 'gtm', p: 0.9, note: 'Founder-led sales and early go-to-market' },
+  { h: 'SaaStr', n: 'SaaStr', c: 'gtm', p: 0.85, note: 'Conference talks by revenue leaders' },
+  { h: 'GTMnow', n: 'GTMnow', c: 'gtm', p: 0.85, note: 'Go-to-market operator interviews' },
+  { h: 'Stage2Capital', n: 'Stage 2 Capital', c: 'gtm', p: 0.85, note: 'Mark Roberge on the science of scaling' },
+  { h: 'AprilDunford', n: 'April Dunford', c: 'gtm', p: 0.9, note: 'Positioning for B2B products' },
+  { h: 'ForceManagement', n: 'Force Management', c: 'gtm', p: 0.75, note: 'Enterprise qualification and value messaging' },
+  { h: 'JohnBarrows', n: 'John Barrows', c: 'gtm', p: 0.7, note: 'Prospecting and negotiation training' },
+  { h: 'reforge', n: 'Reforge', c: 'gtm', p: 0.75, note: 'Growth and monetisation frameworks' },
+  { h: 'heavybit', n: 'Heavybit', c: 'gtm', p: 0.75, note: 'Selling technical products to technical buyers' },
+  { h: 'ProductLed', n: 'ProductLed', c: 'gtm', p: 0.7, note: 'Product-led growth playbooks' },
+  { h: 'OpenViewVenture', n: 'OpenView', c: 'gtm', p: 0.7, note: 'Pricing and product-led growth talks' },
+  { h: 'exitfive', n: 'Exit Five', c: 'gtm', p: 0.7, note: 'B2B marketing practitioners' },
+  { h: 'DemandCurve', n: 'Demand Curve', c: 'gtm', p: 0.7, note: 'Growth marketing tactics for startups' },
+  { h: 'BessemerVP', n: 'Bessemer Venture Partners', c: 'gtm', p: 0.65, broad: true, note: 'Cloud go-to-market benchmarks and talks' },
+  { h: 'PredictableRevenue', n: 'Predictable Revenue', c: 'gtm', p: 0.65, note: 'Outbound and pipeline building' },
+  { h: 'iannarino', n: 'Anthony Iannarino', c: 'gtm', p: 0.6, note: 'B2B sales method' }
+];
+const DISCOVER = {
+  startups: ['startup school lecture finding product market fit', 'hardware startup founder lessons learned talk', 'seed fundraising explained for founders'],
+  mech: ['machine design fundamentals lecture', 'design for manufacturing injection molding tutorial', 'tolerance stack up GD&T explained'],
+  gtm: ['founder led sales how to get first customers', 'B2B sales discovery call framework', 'go to market strategy pricing positioning talk']
+};
+
+/* ============================================================
+   2. Topic and quality lexicons (computed once per video)
+   ============================================================ */
+const rx = (list) => list.map(t => new RegExp('\\b' + t + '\\b', 'gi'));
+const LEX = {
+  startups: rx(['startups?', 'founders?', 'co-?founders?', 'product[- ]market fit', 'fundrais\\w+', 'seed round', 'series [abc]', 'venture capital', 'vcs?', 'investors?', 'pitch(?:es|ing| deck)?', 'y combinator', 'mvp', 'customer discovery', 'pivot\\w*', 'bootstrap\\w*', 'valuation', 'cap table', 'equity', 'unit economics', 'runway', 'burn rate', 'moats?', 'business model', 'entrepreneur\\w*', 'company building', 'ceo', 'product management', 'hiring', 'ipo', 'acquisition', 'scal(?:e|ing) (?:a|your|the) (?:company|startup|business)']),
+  mech: rx(['mechanical', 'machine design', 'mechanisms?', 'gears?', 'gearbox\\w*', 'bearings?', 'shafts?', 'fasteners?', 'bolt(?:s|ed)?', 'weld\\w*', 'stress', 'strain', 'fatigue', 'beams?', 'torsion', 'buckling', 'fea', 'finite element', 'cad', 'solidworks', 'fusion ?360', 'onshape', 'toleranc\\w+', 'gd&t', 'machin(?:e|ed|ing|ist)', 'cnc', 'lathe', 'milling', 'injection mou?ld\\w*', 'casting', 'sheet metal', 'dfm', 'manufactur\\w+', '3d print\\w*', 'additive', 'thermodynamics?', 'heat transfer', 'fluid\\w*', 'turbines?', 'engines?', 'pumps?', 'hydraulics?', 'pneumatics?', 'actuators?', 'robot\\w*', 'kinematics?', 'dynamics', 'vibrations?', 'control systems?', 'pid', 'steel', 'alumini?um', 'composites?', 'metrology', 'precision', 'flexures?', 'compliant', 'prototyp\\w+', 'torque', 'motors?', 'statics', 'mechanics of materials', 'strength of materials', 'engineering']),
+  gtm: rx(['sales', 'selling', 'sellers?', 'go[- ]to[- ]market', 'gtm', 'cold call\\w*', 'cold emails?', 'outbound', 'inbound', 'prospecting', 'discovery calls?', 'demos?', 'pipeline', 'quota', 'clos(?:e|ing) (?:the |a |more )?deals?', 'objections?', 'negotiat\\w+', 'pricing', 'positioning', 'messaging', 'icp', 'ideal customer', 'buyers?', 'procurement', 'enterprise sales', 'account executives?', 'sdrs?', 'bdrs?', 'revenue', 'arr', 'churn', 'retention', 'customer success', 'marketing', 'demand gen\\w*', 'product[- ]led', 'plg', 'meddp?icc?', 'qualification', 'forecast\\w*', 'cro', 'revops', 'lead gen\\w*', 'funnel', 'conversion', 'b2b', 'first customers?'])
+};
+const INSTR = rx(['lectures?', 'courses?', 'lessons?', 'tutorials?', 'masterclass', 'workshop', 'seminar', 'how to', 'explained', 'explains?', 'explainer', 'introduction to', 'intro to', 'fundamentals?', 'basics', 'principles', 'primer', 'guide', '101', 'deep dive', 'case stud(?:y|ies)', 'teardown', 'breakdown', 'walkthrough', 'step[- ]by[- ]step', 'frameworks?', 'playbook', 'lessons? (?:from|learned)', 'analysis', 'theory', 'derivation', 'how \\w+(?: \\w+){0,3} works?', 'understanding', '(?:part|episode|lecture|module|class) ?#?\\d+', 'office hours']);
+const HYPE = /\b(insane|shocking|you won'?t believe|destroy(?:ed|s)?|gone wrong|exposed|crazy|mind[- ]?blowing|get rich|millionaire|passive income|overnight|quit my job|changed my life|must watch|game[- ]?changer|unbelievable|secrets?|hacks?)\b/gi;
+const FLUFF = /\b(reacts?|reaction|prank|challenge|vlog|giveaway|unboxing|roast|drama)\b/i;
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+const ACRONYMS = new Set(['SAAS', 'MEDDIC', 'MEDDICC', 'MEDDPICC', 'BANT', 'SPIN', 'NASA', 'FMEA', 'HVAC', 'GD&T', 'CMOS', 'MEMS', 'DARPA', 'TSMC', 'ASML', 'HTML', 'JSON']);
+const SOCIAL = /(instagram|twitter|x\.com|facebook|tiktok|patreon|amzn|amazon|linkedin|discord|twitch|spotify|apple\.com|youtube\.com|youtu\.be|bit\.ly|linktr\.ee|merch|shop|store|geni\.us)/i;
+const STOP = new Set(('about after again also because before being between could does from have into just like made make more most much only other over some such than that their them then there these they this those through very what when where which while with would your will here were been why how the and for you are not but can all one out get has had his her its who our new now way may any'.split(' ')));
+
+const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
+const hits = (res, text) => { let n = 0; for (const r of res) { r.lastIndex = 0; if (r.test(text)) n++; } return n; };
+const r2 = (x) => Math.round(x * 100) / 100;
+
+function relevanceOf(title, tags, desc) {
+  const out = {};
+  for (const k of CAT_KEYS) {
+    const w = 3 * hits(LEX[k], title) + 2 * hits(LEX[k], tags) + Math.min(hits(LEX[k], desc), 6);
+    out[k] = r2(1 - Math.exp(-w / 5));
+  }
+  return out;
+}
+function instructionalOf(title, desc) {
+  return r2(1 - Math.exp(-(2 * hits(INSTR, title) + Math.min(hits(INSTR, desc), 3)) / 2.5));
+}
+function hypeOf(title, desc, cat) {
+  let h = 0;
+  const words = title.split(/\s+/).filter(w => /[A-Za-z]{4,}/.test(w));
+  const caps = words.filter(w => w === w.toUpperCase() && !ACRONYMS.has(w.replace(/[^A-Z&]/g, ''))).length;
+  if (words.length) h += Math.min(0.5, 0.6 * caps / words.length + (caps >= 2 ? 0.15 : 0));
+  h += Math.min(0.3, 0.12 * (title.match(/!/g) || []).length);
+  if (/\?\?|\?!|!\?/.test(title)) h += 0.1;
+  h += Math.min(0.5, 0.25 * (title.match(HYPE) || []).length);
+  if (EMOJI.test(title)) h += 0.15;
+  if (/#shorts/i.test(title + ' ' + desc)) h += 0.6;
+  if (FLUFF.test(title)) h += 0.4;
+  if ([24, 23, 20, 10, 17].includes(cat)) h += 0.25;   // Entertainment, Comedy, Gaming, Music, Sports
+  return r2(clamp(h));
+}
+function chaptersOf(desc) {
+  const m = desc.match(/^\s*[\[(]?(?:\d{1,2}:)?\d{1,2}:\d{2}[\])]?\s*[-–—:]?\s*\S/gm);
+  return m && m.length >= 3 ? m.length : 0;
+}
+function refsOf(desc) {
+  const urls = desc.match(/https?:\/\/[^\s)>\]]+/g) || [];
+  return urls.filter(u => !SOCIAL.test(u)).length;
+}
+function isoDur(s) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s || '');
+  return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;
+}
+function ingest(it) {
+  const sn = it.snippet || {}, cd = it.contentDetails || {}, st = it.statistics || {};
+  if (sn.liveBroadcastContent && sn.liveBroadcastContent !== 'none') return null;
+  const d = isoDur(cd.duration);
+  if (!d) return null;
+  const title = sn.title || '', desc = sn.description || '', tags = (sn.tags || []).join(' '), cat = +sn.categoryId || 0;
+  return {
+    id: it.id, ch: sn.channelId, cn: sn.channelTitle || '', t: title, p: Date.parse(sn.publishedAt) || 0, d,
+    v: +st.viewCount || 0, l: st.likeCount != null ? +st.likeCount : null, c: st.commentCount != null ? +st.commentCount : null,
+    cat, cap: cd.caption === 'true' ? 1 : 0, chap: chaptersOf(desc), ref: refsOf(desc), dl: desc.length,
+    ins: instructionalOf(title, desc), hy: hypeOf(title, desc, cat), rel: relevanceOf(title, tags, desc), f: Date.now()
+  };
+}
+
+/* ============================================================
+   3. State (kept in this browser only)
+   ============================================================ */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lf.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lf.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const DEFAULT_WEIGHTS = { depth: 18, substance: 22, relevance: 18, trust: 15, approval: 12, freshness: 5 };
+const FIXED_WEIGHTS = { standout: 5, comments: 5 };
+const S = {
+  key: store.get('key', ''),
+  sources: store.get('sources', []),
+  removed: store.get('removed', []),
+  videos: store.get('videos', {}),
+  user: Object.assign({ watched: {}, progress: {}, fb: {}, saved: {} }, store.get('user', {})),
+  settings: Object.assign({ hideWatched: true, minMin: 4, depth: 50, comments: true }, store.get('settings', {})),
+  meta: Object.assign({ lastRefresh: 0, day: '', used: 0 }, store.get('meta', {})),
+  csig: store.get('csig', {}),
+  ui: { cat: 'all', view: 'feed', current: null, busy: false, status: '', error: null, ask: false, discover: null, feed: [] }
+};
+S.settings.weights = Object.assign({}, DEFAULT_WEIGHTS, S.settings.weights || {});
+(function mergeSeeds() {
+  const have = new Set(S.sources.map(s => (s.h || '').toLowerCase()));
+  const gone = new Set(S.removed);
+  for (const s of SEEDS) {
+    const k = s.h.toLowerCase();
+    if (!have.has(k) && !gone.has(k)) S.sources.push({ h: s.h, n: s.n, c: s.c, p: s.p, broad: !!s.broad, note: s.note, seed: 1, st: 'new' });
+  }
+})();
+const saveSources = () => { store.set('sources', S.sources); store.set('removed', S.removed); };
+const saveUser = () => store.set('user', S.user);
+const saveSettings = () => store.set('settings', S.settings);
+function saveVideos() {
+  if (store.set('videos', S.videos)) return;
+  // Storage is full: keep the newest 60% and try once more.
+  const ids = Object.keys(S.videos).sort((a, b) => S.videos[b].p - S.videos[a].p);
+  for (const id of ids.slice(Math.floor(ids.length * 0.6))) delete S.videos[id];
+  store.set('videos', S.videos);
+}
+const srcByChannel = () => { const m = {}; for (const s of S.sources) if (s.id) m[s.id] = s; return m; };
+
+/* ============================================================
+   4. YouTube Data API
+   ============================================================ */
+const API = 'https://www.googleapis.com/youtube/v3/';
+const pacificDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+function spend(units) {
+  const day = pacificDay();
+  if (S.meta.day !== day) { S.meta.day = day; S.meta.used = 0; }
+  S.meta.used += units; store.set('meta', S.meta); renderQuota();
+}
+class ApiError extends Error { constructor(reason, message, status) { super(message); this.reason = reason; this.status = status; } }
+async function yt(path, params, cost) {
+  const u = new URL(API + path);
+  for (const k in params) if (params[k] != null) u.searchParams.set(k, params[k]);
+  u.searchParams.set('key', S.key);
+  let r;
+  try { r = await fetch(u); } catch (e) { throw new ApiError('network', 'Could not reach the YouTube API. Check your connection and try again.'); }
+  spend(cost);
+  if (r.ok) return r.json();
+  let j = {}; try { j = await r.json(); } catch (e) { /* not JSON */ }
+  const er = j.error || {};
+  const reason = (er.errors && er.errors[0] && er.errors[0].reason) || er.status || String(r.status);
+  throw new ApiError(reason, er.message || r.statusText, r.status);
+}
+function explain(e) {
+  const m = (e.message || '').toLowerCase();
+  if (e.reason === 'network') return e.message;
+  if (/quota|ratelimit|dailylimit/i.test(e.reason)) return "Today's YouTube API allowance is used up. It resets at midnight Pacific time. Cached videos still work.";
+  if (m.includes('api key not valid') || e.reason === 'keyInvalid' || e.reason === 'badRequest' && m.includes('key')) return 'YouTube rejected that API key. Check that you copied the whole key, then save it again under Sources.';
+  if (m.includes('referer') || m.includes('referrer')) return 'This key is restricted to other websites. In Google Cloud, add ' + location.origin + '/* to the key\'s allowed websites.';
+  if (/accessNotConfigured|SERVICE_DISABLED/i.test(e.reason) || m.includes('has not been used') || m.includes('is disabled')) return 'YouTube Data API v3 is not enabled for this key\'s project. Enable it in Google Cloud (APIs & Services, Library), wait a minute, then refresh.';
+  return 'YouTube API error: ' + (e.message || e.reason);
+}
+const FATAL = (e) => e.reason === 'network' || e.status === 400 && /key/i.test(e.message || '') || e.status === 403 && !/commentsDisabled|playlist|videoNotFound|forbidden$/i.test(e.reason);
+async function pool(items, n, fn) {
+  let i = 0, fatal = null;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length && !fatal) {
+      const it = items[i++];
+      try { await fn(it); } catch (e) { if (FATAL(e)) fatal = e; }
+    }
+  }));
+  if (fatal) throw fatal;
+}
+async function resolveSource(s) {
+  const p = { part: 'snippet,contentDetails,statistics', maxResults: 1 };
+  if (s.id) p.id = s.id; else p.forHandle = '@' + s.h;
+  const j = await yt('channels', p, 1);
+  const it = j.items && j.items[0];
+  if (!it) { s.st = 'missing'; return; }
+  s.id = it.id; s.up = it.contentDetails.relatedPlaylists.uploads; s.subs = +it.statistics.subscriberCount || 0;
+  if (!s.n) s.n = it.snippet.title;
+  if (!s.h && it.snippet.customUrl) s.h = it.snippet.customUrl.replace(/^@/, '');
+  s.st = 'ok';
+}
+async function uploadsOf(s, depth) {
+  const ids = []; let token;
+  do {
+    let j;
+    try { j = await yt('playlistItems', { part: 'contentDetails', playlistId: s.up, maxResults: 50, pageToken: token }, 1); }
+    catch (e) { if (FATAL(e)) throw e; return ids; }
+    for (const it of j.items || []) ids.push(it.contentDetails.videoId);
+    token = j.nextPageToken;
+  } while (token && ids.length < depth);
+  return ids.slice(0, depth);
+}
+async function fetchDetails(ids) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
+  const out = [];
+  await pool(chunks, 4, async (chunk) => {
+    const j = await yt('videos', { part: 'snippet,contentDetails,statistics', id: chunk.join(','), maxResults: 50 }, 1);
+    for (const it of j.items || []) { const v = ingest(it); if (v) out.push(v); }
+  });
+  return out;
+}
+function updateMedians() {
+  const by = {};
+  const old = Date.now() - 30 * 864e5;
+  for (const v of Object.values(S.videos)) if (v.p < old && v.d >= 180) (by[v.ch] = by[v.ch] || []).push(v.v);
+  for (const s of S.sources) {
+    const a = (by[s.id] || []).sort((x, y) => x - y);
+    s.med = a.length >= 5 ? a[Math.floor(a.length / 2)] : 0;
+    s.nv = Object.values(S.videos).filter(v => v.ch === s.id).length;
+  }
+}
+async function refresh() {
+  if (S.ui.busy || !S.key) return;
+  S.ui.busy = true; S.ui.error = null; renderChrome();
+  try {
+    const todo = S.sources.filter(s => !s.off && !s.up && s.st !== 'missing');
+    if (todo.length) { setStatus('Finding ' + todo.length + ' channels…'); await pool(todo, 6, resolveSource); saveSources(); }
+    const live = S.sources.filter(s => !s.off && s.up);
+    const found = new Set(); let done = 0;
+    await pool(live, 6, async (s) => {
+      for (const id of await uploadsOf(s, S.settings.depth)) found.add(id);
+      setStatus('Reading uploads: ' + (++done) + ' of ' + live.length + ' channels');
+    });
+    const now = Date.now();
+    const need = [...found].filter(id => { const v = S.videos[id]; return !v || (now - v.p < 30 * 864e5 && now - v.f > 3 * 864e5); });
+    setStatus('Scoring ' + need.length + ' new videos…');
+    for (const v of await fetchDetails(need)) S.videos[v.id] = v;
+    updateMedians(); saveVideos(); saveSources();
+    S.meta.lastRefresh = Date.now(); store.set('meta', S.meta);
+    setStatus('');
+    render();
+    if (S.settings.comments) await commentPass();
+  } catch (e) {
+    S.ui.error = explain(e); setStatus('');
+  } finally {
+    S.ui.busy = false; render();
+  }
+}
+/* Comment evidence: do the top comments talk about learning? One unit per video, cached for good. */
+const LEARN = /\b(learn(?:ed|t|ing)?|underst(?:and|ood)|explain(?:ed|s|ing)?|explanation|clear(?:ly|est)?|taught|teach(?:er|ing|es)?|lecture|professor|notes|insight(?:ful|s)?|informative|educational|helpful|useful|concepts?|finally (?:get|got)|thank(?:s| you)|best (?:video|explanation|resource))\b/i;
+async function commentPass() {
+  const top = S.ui.feed.slice(0, 24).map(c => c.v.id).filter(id => !S.csig[id]);
+  if (!top.length) return;
+  await pool(top, 4, async (id) => {
+    try {
+      const j = await yt('commentThreads', { part: 'snippet', videoId: id, maxResults: 30, order: 'relevance', textFormat: 'plainText' }, 1);
+      const texts = (j.items || []).map(it => (((it.snippet || {}).topLevelComment || {}).snippet || {}).textDisplay || '');
+      const n = texts.length, k = texts.filter(t => LEARN.test(t)).length;
+      S.csig[id] = { n, s: n >= 5 ? r2(clamp(((k + 1.5) / (n + 5) - 0.12) / 0.45)) : null };
+    } catch (e) { if (FATAL(e)) throw e; S.csig[id] = { n: 0, s: null }; }
+  });
+  store.set('csig', S.csig);
+}
+async function discover(cat, custom) {
+  if (S.ui.busy) return;
+  const queries = custom ? [custom] : DISCOVER[cat];
+  S.ui.busy = true; S.ui.error = null; renderChrome();
+  try {
+    const known = srcByChannel(), ids = new Set();
+    let qi = 0;
+    for (const q of queries) {
+      setStatus('Searching: ' + q);
+      const j = await yt('search', { part: 'snippet', q, type: 'video', maxResults: 25, order: 'relevance', relevanceLanguage: 'en', videoEmbeddable: 'true', videoDuration: (qi++ % 2) ? 'medium' : 'long' }, 100);
+      for (const it of j.items || []) if (it.id && it.id.videoId && !known[it.snippet.channelId]) ids.add(it.id.videoId);
+    }
+    const vids = await fetchDetails([...ids]);
+    const pseudo = { c: cat, p: 0.4, broad: true };
+    const by = {};
+    for (const v of vids) { const sc = scoreVideo(v, pseudo); (by[v.ch] = by[v.ch] || { id: v.ch, n: v.cn, items: [] }).items.push({ v, sc }); }
+    const chans = Object.values(by).map(c => {
+      c.items.sort((a, b) => b.sc.total - a.sc.total);
+      const top = c.items.slice(0, 3);
+      c.avg = top.reduce((a, x) => a + x.sc.total, 0) / top.length;
+      c.rank = c.avg * (1 + 0.15 * Math.min(c.items.length - 1, 3));
+      return c;
+    }).sort((a, b) => b.rank - a.rank).slice(0, 12);
+    S.ui.discover = { cat, chans };
+    setStatus('');
+  } catch (e) { S.ui.error = explain(e); setStatus(''); }
+  finally { S.ui.busy = false; render(); }
+}
+
+/* ============================================================
+   5. Learning score
+   ============================================================ */
+function depthOf(sec) {
+  const m = sec / 60;
+  if (m < 1) return 0;
+  if (m < 3) return 0.05;
+  if (m < 8) return 0.3 + 0.5 * (m - 3) / 5;
+  if (m < 12) return 0.8 + 0.2 * (m - 8) / 4;
+  if (m <= 50) return 1;
+  if (m <= 120) return 1 - 0.15 * (m - 50) / 70;
+  if (m <= 240) return 0.85 - 0.25 * (m - 120) / 120;
+  return 0.5;
+}
+const tokens = (t) => (t.toLowerCase().match(/[a-z][a-z0-9&-]{3,}/g) || []).filter(w => !STOP.has(w));
+let AFF = { ch: {}, term: {} };
+function recomputeAffinity() {
+  const ch = {}, term = {};
+  for (const f of Object.values(S.user.fb)) {
+    ch[f.ch] = (ch[f.ch] || 0) + f.s;
+    for (const w of new Set(tokens(f.t || ''))) term[w] = (term[w] || 0) + f.s;
+  }
+  for (const w of Object.values(S.user.watched)) if (w.done && w.ch) ch[w.ch] = (ch[w.ch] || 0) + 0.4;
+  AFF = { ch, term };
+}
+function catOf(v, src) {
+  let best = src ? src.c : CAT_KEYS[0], top = src ? (v.rel[src.c] || 0) + 0.25 : -1;
+  for (const k of CAT_KEYS) if ((v.rel[k] || 0) > top) { best = k; top = v.rel[k]; }
+  return best;
+}
+function scoreVideo(v, src) {
+  const cat = catOf(v, src);
+  const lex = v.rel[cat] || 0;
+  const broad = !src || src.broad;
+  const days = Math.max(0, (Date.now() - v.p) / 864e5);
+  const P = {};
+  P.depth = depthOf(v.d);
+  const edu = v.cat === 27 ? 1 : (v.cat === 28 || v.cat === 26) ? 0.7 : [24, 23, 20, 10, 17].includes(v.cat) ? 0 : 0.4;
+  P.substance = clamp(0.30 * Math.min(v.chap, 10) / 10 + 0.30 * v.ins + 0.15 * Math.min(v.ref, 4) / 4 + 0.15 * edu + 0.05 * v.cap + 0.05 * Math.min(v.dl, 1500) / 1500);
+  P.relevance = broad ? lex : 0.55 + 0.45 * lex;
+  P.trust = src ? src.p : 0.4;
+  let ratio = null;
+  if (v.l == null || v.v < 50) P.approval = 0.5;
+  else { ratio = v.l / v.v; P.approval = clamp(((v.l + 12) / (v.v + 400) - 0.01) / 0.045); }
+  if (v.c != null && v.v >= 50) P.approval = 0.85 * P.approval + 0.15 * clamp((v.c / (v.v + 400)) / 0.004);
+  P.freshness = 0.3 + 0.7 * Math.pow(0.5, days / CATS[cat].halfLife);
+  P.standout = src && src.med && days > 21 ? clamp(0.5 + Math.log2((v.v + 1) / (src.med + 1)) / 6) : 0.5;
+  const cs = S.csig[v.id];
+  P.comments = cs && cs.s != null ? cs.s : 0.5;
+  const W = Object.assign({}, S.settings.weights, FIXED_WEIGHTS);
+  let sum = 0, tot = 0;
+  for (const k in W) { sum += W[k] * P[k]; tot += W[k]; }
+  const gate = broad ? clamp((lex - 0.08) / 0.22) : 1;
+  let termSum = 0; for (const w of new Set(tokens(v.t))) termSum += AFF.term[w] || 0;
+  const personal = 0.6 * Math.tanh((AFF.ch[v.ch] || 0) / 2.5) + 0.4 * Math.tanh(termSum / 4);
+  const total = clamp((tot ? sum / tot : 0) * 100 * (1 - 0.65 * v.hy) * gate * (v.d < 180 ? 0.15 : 1) + 9 * personal, 0, 100);
+  return { total, parts: P, hype: v.hy, gate, personal, cat, ratio, cs: cs && cs.s != null ? cs.s : null };
+}
+function reasons(c) {
+  const v = c.v, sc = c.sc, out = [];
+  if (c.explore) out.push(['explore', 'New source for you']);
+  if (v.chap >= 3) out.push(['good', v.chap + ' chapters']);
+  if (v.ins >= 0.55) out.push(['good', 'Lecture or tutorial format']);
+  if (sc.ratio != null && sc.parts.approval >= 0.7) out.push(['good', (sc.ratio * 100).toFixed(1) + '% liked']);
+  if (v.ref >= 2) out.push(['', v.ref + ' references']);
+  if (sc.cs != null && sc.cs >= 0.65) out.push(['good', 'Learners in comments']);
+  if (sc.parts.standout >= 0.8) out.push(['', 'Standout for this channel']);
+  if (sc.personal > 0.2) out.push(['', 'Matches what you rated useful']);
+  if (v.hy >= 0.3) out.push(['warn', 'Hype-style title']);
+  return out.slice(0, 4);
+}
+function buildFeed() {
+  recomputeAffinity();
+  const by = srcByChannel(), cat = S.ui.cat, cands = [];
+  for (const v of Object.values(S.videos)) {
+    const src = by[v.ch];
+    if (!src || src.off) continue;
+    if (S.user.fb[v.id] && S.user.fb[v.id].s < 0) continue;
+    if (v.d < S.settings.minMin * 60) continue;
+    if (S.settings.hideWatched && S.user.watched[v.id]) continue;
+    const sc = scoreVideo(v, src);
+    if (sc.gate === 0 || (cat !== 'all' && sc.cat !== cat)) continue;
+    cands.push({ v, sc, src });
+  }
+  cands.sort((a, b) => b.sc.total - a.sc.total);
+  // Greedy re-rank: each extra video from one channel is discounted, topics stay balanced
+  // in the combined view, and every seventh slot favours a source you have not watched yet.
+  const seen = new Set(Object.values(S.user.watched).map(w => w.ch));
+  const rest = cands.slice(0, 500), out = [], chN = {}, catN = {};
+  while (out.length < 120 && rest.length) {
+    const slot = seen.size > 0 && out.length % 7 === 5;
+    let bi = 0, bs = -1;
+    for (let i = 0; i < rest.length; i++) {
+      const c = rest[i];
+      let s = c.sc.total * Math.pow(0.8, chN[c.v.ch] || 0);
+      if (cat === 'all') s *= Math.pow(0.93, Math.max(0, (catN[c.sc.cat] || 0) - out.length / 3));
+      if (slot && !seen.has(c.v.ch) && !chN[c.v.ch]) s *= 1.35;
+      if (s > bs) { bs = s; bi = i; }
+    }
+    const c = rest.splice(bi, 1)[0];
+    c.explore = slot && !seen.has(c.v.ch) && !chN[c.v.ch];
+    out.push(c);
+    chN[c.v.ch] = (chN[c.v.ch] || 0) + 1; catN[c.sc.cat] = (catN[c.sc.cat] || 0) + 1;
+  }
+  S.ui.feed = out;
+  return out;
+}
+
+/* ============================================================
+   6. Player
+   ============================================================ */
+let ytPlayer = null, ytApi = null, ticker = null, fallback = false;
+function ensureApi() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise((res) => {
+    if (location.protocol === 'file:') return res(false);
+    const t = setTimeout(() => res(false), 6000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(t); res(true); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { clearTimeout(t); res(false); };
+    document.head.appendChild(s);
+  });
+  return ytApi;
+}
+const thumb = (id) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+function showPoster(id) {
+  const box = document.getElementById('player');
+  if (!id) { box.innerHTML = '<div class="poster empty">Choose a video from the list</div>'; return; }
+  box.innerHTML = '<button class="poster" data-act="play" data-id="' + esc(id) + '" style="background-image:url(' + esc('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg') + ')" aria-label="Play this video"><span>Play here</span></button>';
+}
+function findVideo(id) {
+  if (S.videos[id]) return S.videos[id];
+  for (const c of (S.ui.discover ? S.ui.discover.chans : [])) for (const x of c.items) if (x.v.id === id) return x.v;
+  return null;
+}
+async function play(id) {
+  saveProgress();
+  S.ui.current = id; S.ui.ask = false; S.ui.playerError = null;
+  renderNow(); markCurrent();
+  const start = Math.floor(S.user.progress[id] || 0);
+  const ok = await ensureApi();
+  if (S.ui.current !== id) return;
+  const box = document.getElementById('player');
+  if (ok && window.YT && YT.Player) {
+    if (ytPlayer && ytPlayer.loadVideoById) { ytPlayer.loadVideoById({ videoId: id, startSeconds: start }); return; }
+    box.innerHTML = '<div id="yt"></div>';
+    ytPlayer = new YT.Player('yt', {
+      width: '100%', height: '100%', videoId: id, host: 'https://www.youtube.com',
+      playerVars: { autoplay: 1, rel: 0, playsinline: 1, start, origin: location.origin },
+      events: { onStateChange: onPlayerState, onError: onPlayerError }
+    });
+  } else {
+    fallback = true;
+    box.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0&playsinline=1' + (start ? '&start=' + start : '') + '" title="Video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  }
+}
+function saveProgress() {
+  const id = S.ui.current;
+  if (!id || !ytPlayer || !ytPlayer.getCurrentTime) return;
+  let t = 0, d = 0;
+  try { t = ytPlayer.getCurrentTime() || 0; d = ytPlayer.getDuration() || 0; } catch (e) { return; }
+  if (t < 5) return;
+  if (d && t / d >= 0.9) { delete S.user.progress[id]; markWatched(id, true, true); }
+  else S.user.progress[id] = Math.floor(t);
+  saveUser();
+}
+function onPlayerState(e) {
+  clearInterval(ticker);
+  if (e.data === 1) ticker = setInterval(saveProgress, 5000);
+  if (e.data === 2) saveProgress();
+  if (e.data === 0) { const id = S.ui.current; delete S.user.progress[id]; markWatched(id, true, true); S.ui.ask = !S.user.fb[id]; renderNow(); }
+}
+function onPlayerError(e) {
+  const code = e.data;
+  S.ui.playerError = (code === 101 || code === 150) ? 'The channel has switched off embedding for this video.'
+    : code === 153 ? 'YouTube refused this embed because the page did not identify itself. Serve the page over http://localhost or https, not as a file.'
+    : (code === 100) ? 'This video was removed or made private.' : 'The player could not load this video (error ' + code + ').';
+  renderNow();
+}
+function markWatched(id, done, quiet) {
+  const v = findVideo(id);
+  S.user.watched[id] = { at: Date.now(), ch: v ? v.ch : '', t: v ? v.t : '', done: done ? 1 : 0 };
+  saveUser();
+  if (!quiet) render();
+}
+function setFeedback(id, s) {
+  const v = findVideo(id); if (!v) return;
+  if (S.user.fb[id] && S.user.fb[id].s === s) delete S.user.fb[id];
+  else S.user.fb[id] = { s, ch: v.ch, t: v.t, at: Date.now() };
+  S.ui.ask = false; saveUser(); render();
+}
+
+/* ============================================================
+   7. Rendering
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDur = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
+function ago(ms) {
+  const d = (Date.now() - ms) / 864e5;
+  if (d < 1) return 'today'; if (d < 2) return 'yesterday'; if (d < 30) return Math.floor(d) + ' days ago';
+  if (d < 365) return Math.floor(d / 30.4) + ' mo ago';
+  const y = d / 365; return (y < 10 ? y.toFixed(1).replace(/\.0$/, '') : Math.round(y)) + ' yr ago';
+}
+function setStatus(t) { S.ui.status = t; const el = $('status'); if (el) el.textContent = t; $('refresh').textContent = S.ui.busy ? 'Working…' : 'Refresh'; }
+function renderQuota() { const day = pacificDay(); $('quota').textContent = 'API ' + (S.meta.day === day ? S.meta.used : 0).toLocaleString() + ' / 10,000'; }
+function renderChrome() {
+  const cats = [['all', 'All topics']].concat(CAT_KEYS.map(k => [k, CATS[k].label]));
+  $('cats').innerHTML = cats.map(([k, l]) => '<button class="tab" data-act="cat" data-id="' + k + '" aria-pressed="' + (S.ui.cat === k) + '">' + (k === 'all' ? '' : '<i class="dot ' + k + '"></i>') + esc(l) + '</button>').join('');
+  const nSaved = Object.keys(S.user.saved).length;
+  const views = [['feed', 'Feed'], ['saved', 'Saved' + (nSaved ? ' ' + nSaved : '')], ['history', 'History'], ['sources', 'Sources & tuning']];
+  $('views').innerHTML = views.map(([k, l]) => '<button class="tab" data-act="view" data-id="' + k + '" aria-pressed="' + (S.ui.view === k) + '">' + esc(l) + '</button>').join('');
+  const b = $('refresh'); b.disabled = S.ui.busy || !S.key; b.textContent = S.ui.busy ? 'Working…' : 'Refresh';
+  renderQuota();
+  let n = '';
+  if (location.protocol === 'file:') n += '<div class="notice"><div>YouTube will not play inside a page opened as a file. In this folder run <code>python3 -m http.server 8000</code>, then open <code>http://localhost:8000</code>.</div></div>';
+  const lost = S.sources.filter(s => s.st === 'missing' && !s.off);
+  if (lost.length && S.ui.view !== 'sources') n += '<div class="notice"><div>' + lost.length + ' channel' + (lost.length > 1 ? 's' : '') + ' could not be found on YouTube: ' + esc(lost.map(s => s.n || s.h).join(', ')) + '. Remove or re-add them under Sources &amp; tuning.</div></div>';
+  if (S.ui.error) n += '<div class="notice error"><div>' + esc(S.ui.error) + '</div></div>';
+  $('notices').innerHTML = n;
+}
+function cardHtml(c) {
+  const v = c.v, sc = c.sc, pr = S.user.progress[v.id];
+  const chips = reasons(c).map(([k, t]) => '<span class="chip ' + k + '">' + esc(t) + '</span>').join('');
+  return '<button class="card' + (S.ui.current === v.id ? ' current' : '') + '" data-act="play" data-id="' + esc(v.id) + '">' +
+    '<span class="thumb"><img loading="lazy" alt="" src="' + esc(thumb(v.id)) + '"><span class="dur">' + fmtDur(v.d) + '</span>' + (pr ? '<span class="prog" style="width:' + Math.round(100 * pr / v.d) + '%"></span>' : '') + '</span>' +
+    '<span><span class="title">' + esc(v.t) + '</span><span class="meta"><span>' + esc(c.src && c.src.n || v.cn) + '</span><span>' + ago(v.p) + '</span><span><i class="dot ' + sc.cat + '"></i> ' + esc(CATS[sc.cat].label) + '</span></span><span class="chips">' + chips + '</span></span>' +
+    '<span class="score" title="Learning score out of 100"><b>' + Math.round(sc.total) + '</b><span class="bar"><i style="width:' + Math.round(sc.total) + '%"></i></span></span></button>';
+}
+function setupHtml() {
+  return '<div class="panel setup"><h2>Connect the YouTube Data API</h2>' +
+    '<p>The feed reads public video data with your own free API key. The key stays in this browser.</p><ol>' +
+    '<li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> and create a project.</li>' +
+    '<li>Under <b>APIs &amp; Services, Library</b>, find <b>YouTube Data API v3</b> and choose Enable.</li>' +
+    '<li>Under <b>APIs &amp; Services, Credentials</b>, choose <b>Create credentials, API key</b>.</li>' +
+    '<li>Edit the key: restrict it to YouTube Data API v3, and to the website <code>' + esc(location.protocol === 'file:' ? 'http://localhost:8000' : location.origin) + '/*</code>.</li>' +
+    '<li>Paste it below.</li></ol>' +
+    '<form class="row" data-form="key"><input class="field grow" id="key-input" type="password" autocomplete="off" placeholder="AIza…" aria-label="YouTube Data API key"><button class="btn primary">Save key and load feed</button></form>' +
+    '<p class="small">The first load reads ' + S.sources.length + ' channels and uses about ' + (S.sources.length * 3) + ' of the 10,000 free units a day.</p></div>';
+}
+function listHead(title, right) { return '<div class="list-head"><h2>' + esc(title) + '</h2><span class="small">' + right + '</span></div><div class="status" id="status">' + esc(S.ui.status) + '</div>'; }
+function renderSide() {
+  const el = $('side'), view = S.ui.view;
+  if (view === 'sources') { el.innerHTML = sourcesHtml(); return; }
+  if (!S.key) { el.innerHTML = setupHtml() + sourcesPreviewHtml(); return; }
+  if (view === 'feed') {
+    const feed = buildFeed();
+    const last = S.meta.lastRefresh ? 'Updated ' + ago(S.meta.lastRefresh) : 'Not loaded yet';
+    const title = S.ui.cat === 'all' ? 'Ranked for learning' : CATS[S.ui.cat].label;
+    el.innerHTML = listHead(title, feed.length + ' videos · ' + last) + (feed.length ? '<div class="feed">' + feed.map(cardHtml).join('') + '</div>'
+      : '<div class="empty">' + (Object.keys(S.videos).length ? 'Nothing left in this topic. Turn off "Hide watched" under Sources &amp; tuning, or refresh.' : (S.ui.busy ? 'Loading your first feed…' : 'No videos cached yet. Choose Refresh.')) + '</div>');
+    if (!S.ui.current && feed.length) { S.ui.current = feed[0].v.id; showPoster(S.ui.current); renderNow(); markCurrent(); }
+    return;
+  }
+  recomputeAffinity();
+  const by = srcByChannel();
+  const ids = view === 'saved' ? Object.keys(S.user.saved).sort((a, b) => S.user.saved[b] - S.user.saved[a]) : Object.keys(S.user.watched).sort((a, b) => S.user.watched[b].at - S.user.watched[a].at);
+  const items = ids.map(id => S.videos[id]).filter(Boolean).map(v => ({ v, src: by[v.ch], sc: scoreVideo(v, by[v.ch]) }));
+  el.innerHTML = listHead(view === 'saved' ? 'Saved for later' : 'Watched', items.length + ' videos') + (items.length ? '<div class="feed">' + items.map(cardHtml).join('') + '</div>'
+    : '<div class="empty">' + (view === 'saved' ? 'Use "Save for later" under the player to build a queue.' : 'Videos you finish or mark as watched appear here.') + '</div>');
+}
+function sourcesPreviewHtml() {
+  let h = '<div class="panel"><h2>Starting sources</h2><p class="small">' + S.sources.length + ' channels chosen for how much they teach per minute. You can add or remove any of them later.</p>';
+  for (const k of CAT_KEYS) h += '<h3><i class="dot ' + k + '"></i>' + esc(CATS[k].label) + '</h3><p class="small">' + S.sources.filter(s => s.c === k).map(s => esc(s.n)).join(' · ') + '</p>';
+  return h + '</div>';
+}
+const SLIDERS = [['depth', 'Depth', 'Favours 8 to 50 minute videos over clips'], ['substance', 'Substance', 'Chapters, references, lecture and tutorial formats'], ['relevance', 'On topic', 'Match to your three topics'], ['trust', 'Trusted sources', 'Your curated weight for each channel'], ['approval', 'Viewer approval', 'Likes and discussion per view, not view counts'], ['freshness', 'Freshness', 'Recency, with slow decay for fundamentals']];
+function sourcesHtml() {
+  let h = '<div class="status" id="status">' + esc(S.ui.status) + '</div>';
+  h += '<div class="panel"><h2>Ranking weights</h2><p class="small">The learning score is a weighted mix of these signals. Raw view counts and watch time are never used.</p><div class="sliders">' +
+    SLIDERS.map(([k, l, tip]) => '<label for="w-' + k + '" title="' + esc(tip) + '">' + l + '</label><input type="range" id="w-' + k + '" min="0" max="30" step="1" value="' + S.settings.weights[k] + '" data-weight="' + k + '"><span class="num" id="wv-' + k + '">' + S.settings.weights[k] + '</span>').join('') + '</div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn small" data-act="reset-weights">Reset weights</button>' +
+    '<label class="row small"><input type="checkbox" id="opt-hide" data-opt="hideWatched"' + (S.settings.hideWatched ? ' checked' : '') + '> Hide watched</label>' +
+    '<label class="row small"><input type="checkbox" id="opt-comments" data-opt="comments"' + (S.settings.comments ? ' checked' : '') + '> Read top comments for learning signals</label>' +
+    '<label class="row small" for="opt-min">Shortest video <select class="field" id="opt-min" data-opt="minMin">' + [1, 4, 8, 15].map(m => '<option value="' + m + '"' + (S.settings.minMin === m ? ' selected' : '') + '>' + m + ' min</option>').join('') + '</select></label>' +
+    '<label class="row small" for="opt-depth">Uploads per channel <select class="field" id="opt-depth" data-opt="depth">' + [50, 100, 200].map(m => '<option value="' + m + '"' + (S.settings.depth === m ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label></div></div>';
+  h += '<div class="panel"><h2>Find new sources</h2><p class="small">Searches YouTube, scores what comes back with the same learning score, and ranks the channels behind the best results. Each search costs 100 API units.</p>' +
+    '<div class="row">' + CAT_KEYS.map(k => '<button class="btn small" data-act="discover" data-id="' + k + '"' + (S.key ? '' : ' disabled') + '><i class="dot ' + k + '"></i> ' + esc(CATS[k].label) + ' (300 units)</button>').join('') + '</div>' +
+    '<form class="row" data-form="discover" style="margin-top:8px"><input class="field grow" id="disc-q" placeholder="Or search one subject, such as: bolted joint design" aria-label="Subject to search"><select class="field" id="disc-cat" aria-label="Topic for this search">' + CAT_KEYS.map(k => '<option value="' + k + '">' + esc(CATS[k].label) + '</option>').join('') + '</select><button class="btn small"' + (S.key ? '' : ' disabled') + '>Search (100 units)</button></form>';
+  if (S.ui.discover) {
+    const d = S.ui.discover;
+    h += '<h3><i class="dot ' + d.cat + '"></i>Channels behind the best results</h3>' + (d.chans.length ? '<div class="tablewrap"><table class="src"><thead><tr><th>Channel</th><th>Best result</th><th class="r">Score</th><th></th></tr></thead><tbody>' +
+      d.chans.map(c => '<tr><td>' + esc(c.n) + '<div class="small">' + c.items.length + ' result' + (c.items.length > 1 ? 's' : '') + '</div></td><td><button class="btn small" data-act="play" data-id="' + esc(c.items[0].v.id) + '">Play</button> ' + esc(c.items[0].v.t) + '</td><td class="r num">' + Math.round(c.avg) + '</td><td><button class="btn small" data-act="add-found" data-id="' + esc(c.id) + '">Add</button></td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="small">No new channels came back for that search.</p>');
+  }
+  h += '</div>';
+  h += '<div class="panel"><h2>Sources</h2><form class="row" data-form="add"><input class="field grow" id="add-q" placeholder="@handle, channel link or channel ID" aria-label="Channel to add"><select class="field" id="add-cat" aria-label="Topic for this channel">' + CAT_KEYS.map(k => '<option value="' + k + '">' + esc(CATS[k].label) + '</option>').join('') + '</select><button class="btn small">Add channel</button></form>';
+  recomputeAffinity();
+  const avg = {};
+  for (const s of S.sources) if (s.id) { const vs = Object.values(S.videos).filter(v => v.ch === s.id && v.d >= 180); if (vs.length) avg[s.id] = vs.reduce((a, v) => a + scoreVideo(v, s).total, 0) / vs.length; }
+  for (const k of CAT_KEYS) {
+    const rows = S.sources.filter(s => s.c === k).sort((a, b) => b.p - a.p);
+    h += '<h3><i class="dot ' + k + '"></i>' + esc(CATS[k].label) + '</h3><div class="tablewrap"><table class="src"><thead><tr><th>Channel</th><th>State</th><th class="r">Trust</th><th class="r">Videos</th><th class="r">Avg score</th><th></th></tr></thead><tbody>' +
+      rows.map(s => { const key = esc(s.id || s.h); const st = s.off ? 'off' : (s.st || 'new'); const label = { ok: 'Loaded', new: 'Not loaded', missing: 'Not found', off: 'Paused' }[st];
+        return '<tr><td>' + (s.h ? '<a href="https://www.youtube.com/@' + esc(s.h) + '" target="_blank" rel="noopener">' + esc(s.n || s.h) + '</a>' : esc(s.n || s.id)) + (s.note ? '<div class="small">' + esc(s.note) + '</div>' : '') + '</td><td><span class="state ' + st + '">' + label + '</span></td><td class="r num">' + s.p.toFixed(2) + '</td><td class="r num">' + (s.nv || 0) + '</td><td class="r num">' + (avg[s.id] != null ? Math.round(avg[s.id]) : '') + '</td><td class="r"><button class="btn small" data-act="toggle-src" data-id="' + key + '">' + (s.off ? 'Resume' : 'Pause') + '</button> <button class="btn small" data-act="remove-src" data-id="' + key + '">Remove</button></td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  h += '</div><div class="panel"><h2>API key and data</h2><form class="row" data-form="key"><input class="field grow" id="key-input" type="password" autocomplete="off" placeholder="' + (S.key ? 'Key saved. Paste a new one to replace it' : 'AIza…') + '" aria-label="YouTube Data API key"><button class="btn small">Save key</button></form>' +
+    '<div class="row" style="margin-top:10px"><button class="btn small" data-act="export">Download my data</button><label class="btn small" for="import-file">Restore from file</label><input type="file" id="import-file" accept="application/json" hidden><button class="btn small" data-act="clear-cache">Clear cached videos</button></div>' +
+    '<p class="small">Watch history, ratings and sources live in this browser for this address only. Download a copy before changing browser or port.</p></div>';
+  return h;
+}
+const PART_LABELS = { depth: 'Depth', substance: 'Substance', relevance: 'On topic', trust: 'Trusted source', approval: 'Viewer approval', freshness: 'Freshness', standout: 'Standout', comments: 'Comment evidence' };
+function renderNow() {
+  const el = $('now'), id = S.ui.current, v = id && findVideo(id);
+  if (!v) { el.innerHTML = ''; return; }
+  const src = srcByChannel()[v.ch] || (S.ui.discover ? { c: S.ui.discover.cat, p: 0.4, broad: true, n: v.cn } : null);
+  const sc = scoreVideo(v, src), fb = S.user.fb[id], W = Object.assign({}, S.settings.weights, FIXED_WEIGHTS);
+  let h = '<div class="now"><h2>' + esc(v.t) + '</h2><div class="meta"><span>' + esc(src && src.n || v.cn) + '</span><span class="num">' + fmtDur(v.d) + '</span><span>' + ago(v.p) + '</span><span class="num">' + fmtNum(v.v) + ' views</span><span><i class="dot ' + sc.cat + '"></i> ' + esc(CATS[sc.cat].label) + '</span></div>';
+  if (S.ui.playerError) h += '<div class="ask" style="border-color:var(--bad)"><span>' + esc(S.ui.playerError) + '</span><a href="https://www.youtube.com/watch?v=' + esc(id) + '" target="_blank" rel="noopener">Open on YouTube</a></div>';
+  if (S.ui.ask) h += '<div class="ask"><strong>Did this teach you something?</strong><button class="btn small" data-act="fb-up" data-id="' + esc(id) + '">Yes, more like this</button><button class="btn small" data-act="fb-down" data-id="' + esc(id) + '">No, less like this</button></div>';
+  h += '<div class="actions"><button class="btn small" data-act="fb-up" data-id="' + esc(id) + '" aria-pressed="' + !!(fb && fb.s > 0) + '">Taught me something</button><button class="btn small" data-act="fb-down" data-id="' + esc(id) + '" aria-pressed="' + !!(fb && fb.s < 0) + '">Not useful</button><button class="btn small" data-act="save" data-id="' + esc(id) + '" aria-pressed="' + !!S.user.saved[id] + '">' + (S.user.saved[id] ? 'Saved' : 'Save for later') + '</button><button class="btn small" data-act="watched" data-id="' + esc(id) + '" aria-pressed="' + !!S.user.watched[id] + '">' + (S.user.watched[id] ? 'Watched' : 'Mark watched') + '</button><a class="btn small" href="https://www.youtube.com/watch?v=' + esc(id) + '" target="_blank" rel="noopener">Open on YouTube</a></div>';
+  h += '<div><div class="why-head"><strong>Why it ranks here</strong><span class="big-score" title="Learning score out of 100">' + Math.round(sc.total) + '</span></div><div class="why">';
+  for (const k in W) { if (!W[k]) continue; const x = sc.parts[k];
+    const note = k === 'depth' ? fmtDur(v.d) : k === 'substance' ? (v.chap ? v.chap + ' chapters' : 'no chapters') + (v.ref ? ', ' + v.ref + ' refs' : '') : k === 'approval' ? (sc.ratio != null ? (sc.ratio * 100).toFixed(1) + '% liked' : 'likes hidden') : k === 'comments' ? (sc.cs != null ? 'read' : 'not read yet') : k === 'trust' ? (src ? src.p.toFixed(2) : '') : '';
+    h += '<span>' + PART_LABELS[k] + '</span><span class="bar"><i style="width:' + Math.round(x * 100) + '%"></i></span><span class="small num">' + esc(note) + '</span>'; }
+  if (v.hy > 0) h += '<span>Hype penalty</span><span class="bar neg"><i style="width:' + Math.round(v.hy * 100) + '%"></i></span><span class="small num">-' + Math.round(v.hy * 65) + '%</span>';
+  if (Math.abs(sc.personal) > 0.05) h += '<span>Your ratings</span><span class="bar' + (sc.personal < 0 ? ' neg' : '') + '"><i style="width:' + Math.round(Math.abs(sc.personal) * 100) + '%"></i></span><span class="small num">' + (sc.personal > 0 ? '+' : '') + Math.round(sc.personal * 9) + '</span>';
+  h += '</div></div></div>';
+  el.innerHTML = h;
+}
+function markCurrent() { document.querySelectorAll('.card').forEach(c => c.classList.toggle('current', c.dataset.id === S.ui.current)); }
+function render() { renderChrome(); renderSide(); renderNow(); if (!S.ui.current && !ytPlayer && !fallback) showPoster(null); }
+
+/* ============================================================
+   8. Events
+   ============================================================ */
+function parseChannel(q) {
+  q = q.trim();
+  let m = /(UC[\w-]{22})/.exec(q); if (m) return { id: m[1] };
+  m = /@([\w.-]{3,})/.exec(q); if (m) return { h: m[1] };
+  if (/^[\w.-]{3,}$/.test(q)) return { h: q };
+  return null;
+}
+const findSrc = (key) => S.sources.find(s => (s.id || s.h) === key);
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  setTimeout(() => { if (document.activeElement === document.body) { const again = document.querySelector('[data-act="' + act + '"]' + (id ? '[data-id="' + CSS.escape(id) + '"]' : '')); if (again) again.focus({ preventScroll: true }); } }, 0);
+  if (act === 'cat') { S.ui.cat = id; S.ui.view = 'feed'; render(); }
+  else if (act === 'view') { S.ui.view = id; render(); }
+  else if (act === 'refresh') refresh();
+  else if (act === 'play') play(id);
+  else if (act === 'fb-up') setFeedback(id, 1);
+  else if (act === 'fb-down') setFeedback(id, -1);
+  else if (act === 'save') { if (S.user.saved[id]) delete S.user.saved[id]; else S.user.saved[id] = Date.now(); saveUser(); render(); }
+  else if (act === 'watched') { if (S.user.watched[id]) { delete S.user.watched[id]; saveUser(); render(); } else markWatched(id, false); }
+  else if (act === 'reset-weights') { S.settings.weights = Object.assign({}, DEFAULT_WEIGHTS); saveSettings(); render(); }
+  else if (act === 'discover') discover(id);
+  else if (act === 'add-found') {
+    const c = S.ui.discover.chans.find(x => x.id === id);
+    if (c && !findSrc(id)) { S.sources.push({ id, n: c.n, c: S.ui.discover.cat, p: 0.7, broad: true, st: 'new', note: 'Added from search' }); for (const x of c.items) S.videos[x.v.id] = x.v; S.ui.discover.chans = S.ui.discover.chans.filter(x => x.id !== id); saveSources(); saveVideos(); render(); refresh(); }
+  }
+  else if (act === 'toggle-src') { const s = findSrc(id); if (s) { s.off = !s.off; saveSources(); render(); } }
+  else if (act === 'remove-src') { const s = findSrc(id); if (s) { if (s.h) S.removed.push(s.h.toLowerCase()); S.sources = S.sources.filter(x => x !== s); saveSources(); render(); } }
+  else if (act === 'clear-cache') { S.videos = {}; S.csig = {}; store.set('csig', {}); saveVideos(); S.ui.current = null; render(); }
+  else if (act === 'export') {
+    const blob = new Blob([JSON.stringify({ sources: S.sources, removed: S.removed, user: S.user, settings: S.settings })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'learning-feed-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+});
+document.addEventListener('submit', (ev) => {
+  const f = ev.target.closest('[data-form]'); if (!f) return;
+  ev.preventDefault();
+  const kind = f.dataset.form;
+  if (kind === 'key') { const k = f.querySelector('input').value.trim(); if (!k) return; S.key = k; store.set('key', k); S.ui.error = null; S.ui.view = 'feed'; render(); refresh(); }
+  else if (kind === 'add') {
+    const p = parseChannel($('add-q').value);
+    if (!p) { S.ui.error = 'That does not look like a channel. Paste an @handle, a channel link or an ID starting with UC.'; renderChrome(); return; }
+    if (S.sources.some(s => (p.id && s.id === p.id) || (p.h && (s.h || '').toLowerCase() === p.h.toLowerCase()))) { S.ui.error = 'That channel is already a source.'; renderChrome(); return; }
+    S.sources.push(Object.assign(p, { c: $('add-cat').value, p: 0.7, broad: false, st: 'new' }));
+    if (p.h) S.removed = S.removed.filter(h => h !== p.h.toLowerCase());
+    S.ui.error = null; saveSources(); render(); refresh();
+  }
+  else if (kind === 'discover') { const q = $('disc-q').value.trim(); if (q) discover($('disc-cat').value, q); }
+});
+document.addEventListener('input', (ev) => {
+  const k = ev.target.dataset && ev.target.dataset.weight; if (!k) return;
+  S.settings.weights[k] = +ev.target.value; $('wv-' + k).textContent = ev.target.value; saveSettings(); renderNow();
+});
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.opt) { const k = t.dataset.opt; S.settings[k] = t.type === 'checkbox' ? t.checked : +t.value; saveSettings(); }
+  if (t.id === 'import-file' && t.files[0]) {
+    t.files[0].text().then(txt => {
+      const d = JSON.parse(txt);
+      if (Array.isArray(d.sources)) S.sources = d.sources;
+      if (Array.isArray(d.removed)) S.removed = d.removed;
+      if (d.user) S.user = Object.assign({ watched: {}, progress: {}, fb: {}, saved: {} }, d.user);
+      if (d.settings) { S.settings = Object.assign(S.settings, d.settings); S.settings.weights = Object.assign({}, DEFAULT_WEIGHTS, d.settings.weights || {}); }
+      saveSources(); saveUser(); saveSettings(); S.ui.error = null; render();
+    }).catch(() => { S.ui.error = 'That file is not a Learning feed backup.'; renderChrome(); });
+  }
+});
+window.addEventListener('beforeunload', saveProgress);
+
+/* ============================================================
+   9. Start
+   ============================================================ */
+new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', document.querySelector('.top').offsetHeight + 'px')).observe(document.querySelector('.top'));
+updateMedians();
+render();
+if (S.key && Date.now() - S.meta.lastRefresh > 6 * 3600e3) refresh();
+</script>
+</body>
+</html>
