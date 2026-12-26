@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { attachHost, play } from "@/lib/player";
 import { S, useStore } from "@/lib/store";
+import Icon from "./Icon";
 
 /**
  * The 16:9 stage. Until the visitor presses play it shows a poster, so the
@@ -32,7 +33,9 @@ export default function Player() {
             aria-label="Play this video"
             onClick={() => void play(id)}
           >
-            <span>Play here</span>
+            <span>
+              <Icon name="play" size={30} />
+            </span>
           </button>
         ) : (
           <div className="poster empty">Choose a video from the list</div>

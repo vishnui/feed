@@ -25,7 +25,7 @@ export default function VideoCard({ c }: { c: Candidate }) {
         <span className="dur">{fmtDur(v.d)}</span>
         {resumeAt ? <span className="prog" style={{ width: Math.round((100 * resumeAt) / v.d) + "%" }} /> : null}
       </span>
-      <span>
+      <span className="body">
         <span className="title">{v.t}</span>
         <span className="meta">
           <span>{c.src?.n || v.cn}</span>
@@ -42,11 +42,8 @@ export default function VideoCard({ c }: { c: Candidate }) {
           ))}
         </span>
       </span>
-      <span className="score" title="Learning score out of 100">
+      <span className={"score" + (score >= 75 ? " hi" : "")} title="Learning score out of 100">
         <b>{score}</b>
-        <span className="bar">
-          <i style={{ width: score + "%" }} />
-        </span>
       </span>
     </button>
   );

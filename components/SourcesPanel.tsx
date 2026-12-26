@@ -99,6 +99,8 @@ export default function SourcesPanel() {
           <button className="btn small" onClick={resetWeights}>
             Reset weights
           </button>
+        </div>
+        <div className="opts">
           <label className="row small">
             <input type="checkbox" id="opt-hide" checked={S.settings.hideWatched} onChange={(e) => setOption("hideWatched", e.target.checked)} />
             Hide watched
@@ -176,14 +178,14 @@ export default function SourcesPanel() {
                             {c.items.length} result{c.items.length > 1 ? "s" : ""}
                           </div>
                         </td>
-                        <td>
+                        <td className="wide">
                           <button className="btn small" onClick={() => void play(c.items[0].v.id)}>
                             Play
                           </button>{" "}
                           {c.items[0].v.t}
                         </td>
-                        <td className="r num">{Math.round(c.avg)}</td>
-                        <td>
+                        <td className="r num" data-label="Score">{Math.round(c.avg)}</td>
+                        <td className="acts">
                           <button className="btn small" data-act="add-found" data-id={c.id} onClick={() => addDiscovered(c.id)}>
                             Add
                           </button>
@@ -292,9 +294,9 @@ function SourceRow({ s, avg }: { s: Source; avg: number | undefined }) {
       <td>
         <span className={"state " + state}>{STATE_LABELS[state]}</span>
       </td>
-      <td className="r num">{s.nv || 0}</td>
-      <td className="r num">{avg != null ? Math.round(avg) : ""}</td>
-      <td className="r">
+      <td className="r num" data-label="Videos">{s.nv || 0}</td>
+      <td className="r num" data-label="Avg score">{avg != null ? Math.round(avg) : "–"}</td>
+      <td className="r acts">
         <button className="btn small" onClick={() => toggleSource(key)}>
           {s.off ? "Resume" : "Pause"}
         </button>{" "}

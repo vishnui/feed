@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { ago, fmtDur, fmtNum } from "@/lib/format";
 import { allWeights, scoreVideo } from "@/lib/scoring";
 import { CATS } from "@/lib/seeds";
 import { S, findVideo, scoreEnv, setFeedback, sourceFor, toggleSaved, toggleWatched, useStore } from "@/lib/store";
 import type { PartKey } from "@/lib/types";
+import Icon from "./Icon";
 
 const PART_LABELS: Record<PartKey, string> = {
   depth: "Depth",
@@ -19,6 +21,8 @@ const PART_LABELS: Record<PartKey, string> = {
 /** Details, rating buttons and the score breakdown for the selected video. */
 export default function NowPlaying() {
   useStore();
+  // The breakdown starts open where there is room beside the player, and closed on a phone.
+  const [whyOpen, setWhyOpen] = useState(() => window.matchMedia("(min-width: 981px)").matches);
   const id = S.ui.current;
   const v = id ? findVideo(id) : null;
   if (!id || !v) return null;
@@ -73,29 +77,34 @@ export default function NowPlaying() {
 
       <div className="actions">
         <button className="btn small" data-act="fb-up" aria-pressed={!!fb && fb.s > 0} onClick={() => setFeedback(id, 1)}>
+          <Icon name="up" />
           Taught me something
         </button>
         <button className="btn small" data-act="fb-down" aria-pressed={!!fb && fb.s < 0} onClick={() => setFeedback(id, -1)}>
+          <Icon name="down" />
           Not useful
         </button>
         <button className="btn small" data-act="save" aria-pressed={!!S.user.saved[id]} onClick={() => toggleSaved(id)}>
+          <Icon name="saved" />
           {S.user.saved[id] ? "Saved" : "Save for later"}
         </button>
         <button className="btn small" data-act="watched" aria-pressed={!!S.user.watched[id]} onClick={() => toggleWatched(id)}>
+          <Icon name="check" />
           {S.user.watched[id] ? "Watched" : "Mark watched"}
         </button>
         <a className="btn small" href={watchUrl} target="_blank" rel="noopener noreferrer">
+          <Icon name="external" />
           Open on YouTube
         </a>
       </div>
 
-      <div>
-        <div className="why-head">
+      <details className="why-box" open={whyOpen} onToggle={(e) => setWhyOpen(e.currentTarget.open)}>
+        <summary className="why-head">
           <strong>Why it ranks here</strong>
           <span className="big-score" title="Learning score out of 100">
             {Math.round(sc.total)}
           </span>
-        </div>
+        </summary>
         <div className="why">
           {(Object.keys(weights) as PartKey[])
             .filter((k) => weights[k] > 0)
@@ -112,7 +121,7 @@ export default function NowPlaying() {
             />
           )}
         </div>
-      </div>
+      </details>
     </div>
   );
 }

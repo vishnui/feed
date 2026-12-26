@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CATS, CAT_KEYS } from "@/lib/seeds";
-import { QUOTA_CAP, S, quotaLeft, quotaUsedToday, setCat, setView, useStore } from "@/lib/store";
-import type { CatFilter, View } from "@/lib/types";
+import { QUOTA_CAP, S, quotaLeft, quotaUsedToday, setView, useStore } from "@/lib/store";
+import type { View } from "@/lib/types";
 import { refresh } from "@/lib/youtube";
+import BrandMark from "./BrandMark";
+import Icon, { type IconName } from "./Icon";
 
 export default function Header() {
   useStore();
@@ -22,32 +23,32 @@ export default function Header() {
     return () => ro.disconnect();
   }, []);
 
-  const cats: [CatFilter, string][] = [["all", "All topics"], ...CAT_KEYS.map((k): [CatFilter, string] => [k, CATS[k].label])];
   const saved = Object.keys(S.user.saved).length;
-  const views: [View, string][] = [
-    ["feed", "Feed"],
-    ["saved", saved ? `Saved ${saved}` : "Saved"],
-    ["history", "History"],
-    ["sources", "Sources & tuning"],
+  const views: [View, string, IconName][] = [
+    ["feed", "Feed", "feed"],
+    ["saved", "Saved", "saved"],
+    ["history", "History", "history"],
+    ["sources", "Sources", "tune"],
   ];
 
   return (
     <header className="top" ref={ref}>
       <div className="top-in">
-        <h1 className="brand">Learning feed</h1>
-        <nav className="tabs" aria-label="Topic">
-          {cats.map(([k, label]) => (
-            <button key={k} className="tab" data-act="cat" data-id={k} aria-pressed={S.ui.cat === k} onClick={() => setCat(k)}>
-              {k !== "all" && <i className={"dot " + k} />}
-              {label}
-            </button>
-          ))}
-        </nav>
+        <h1 className="brand">
+          <BrandMark />
+          Learning feed
+        </h1>
         <span className="spacer" />
-        <nav className="tabs" aria-label="View">
-          {views.map(([k, label]) => (
+        {/* On a phone this becomes the bar along the bottom of the screen. */}
+        <nav className="tabs views" aria-label="View">
+          {views.map(([k, label, icon]) => (
             <button key={k} className="tab" data-act="view" data-id={k} aria-pressed={S.ui.view === k} onClick={() => setView(k)}>
-              {label}
+              <Icon name={icon} size={22} />
+              <span>
+                {label}
+                {k === "sources" && <span className="wide-only"> &amp; tuning</span>}
+              </span>
+              {k === "saved" && saved > 0 && <b className="count num">{saved}</b>}
             </button>
           ))}
         </nav>
@@ -59,7 +60,8 @@ export default function Header() {
           API {quotaUsedToday().toLocaleString("en-US")} / 10,000{paused ? " · paused" : ""}
         </span>
         <button className="btn primary" id="refresh" disabled={S.ui.busy} onClick={() => void refresh()}>
-          {S.ui.busy ? "Working…" : "Refresh"}
+          <Icon name="refresh" />
+          <span className="lbl">{S.ui.busy ? "Working…" : "Refresh"}</span>
         </button>
       </div>
     </header>
