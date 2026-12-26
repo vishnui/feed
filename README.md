@@ -14,6 +14,8 @@ npm run dev
 
 Open <http://localhost:3000>. The first load uses about 165 of the 10,000 free units a day.
 
+Other scripts: `npm run build`, `npm start`, `npm run lint`.
+
 ## API key
 
 The app needs one environment variable:
@@ -25,8 +27,6 @@ The app needs one environment variable:
 To create a key, make a project at <https://console.cloud.google.com>, enable **YouTube Data API v3** under APIs & Services, then create an API key under Credentials. Restrict the key to the YouTube Data API. Leave its application restriction as None: requests come from the server, so a website restriction would block them.
 
 If the variable is missing, the page says so and shows these steps.
-
-Other scripts: `npm run build`, `npm start`, `npm run lint`.
 
 ## Deploy
 
