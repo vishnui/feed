@@ -57,7 +57,7 @@ export default function Header() {
         >
           API {quotaUsedToday().toLocaleString("en-US")} / 10,000
         </span>
-        <button className="btn primary" id="refresh" disabled={S.ui.busy || !S.key} onClick={() => void refresh()}>
+        <button className="btn primary" id="refresh" disabled={S.ui.busy} onClick={() => void refresh()}>
           {S.ui.busy ? "Working…" : "Refresh"}
         </button>
       </div>

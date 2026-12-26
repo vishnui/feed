@@ -31,8 +31,6 @@ const defaultSettings = (): Settings => ({
 });
 
 export const S = {
-  /** The visitor's YouTube Data API key */
-  key: "",
   sources: [] as Source[],
   /** Handles of seed channels the visitor removed, so they stay removed */
   removed: [] as string[],
@@ -48,6 +46,8 @@ export const S = {
     /** True once the visitor has pressed play, so the poster gives way to the player */
     started: false,
     busy: false,
+    /** The server has no YOUTUBE_API_KEY, so nothing can be fetched */
+    keyMissing: false,
     status: "",
     error: null as string | null,
     playerError: null as string | null,
@@ -105,7 +105,7 @@ export function scoreEnv(): ScoreEnv {
 /** Recompute what the views read: affinities, the ranked feed, and a default selection. */
 function derive(force = false) {
   aff = affinityOf(S.user);
-  if (!S.key || (S.ui.view !== "feed" && !force)) return;
+  if (S.ui.view !== "feed" && !force) return;
   S.ui.feed = buildFeed({
     videos: S.videos,
     sources: S.sources,
@@ -173,7 +173,12 @@ export function updateMedians() {
 }
 
 function init() {
-  S.key = load("key", "");
+  // Earlier versions kept the API key in the browser. It now lives on the server.
+  try {
+    localStorage.removeItem("lf.key");
+  } catch {
+    /* storage unavailable */
+  }
   S.sources = load<Source[]>("sources", []);
   S.removed = load<string[]>("removed", []);
   S.videos = load<Record<string, Video>>("videos", {});
@@ -274,14 +279,6 @@ export function setCat(cat: CatFilter) {
 
 export function setView(view: View) {
   S.ui.view = view;
-  notify();
-}
-
-export function setKey(key: string) {
-  S.key = key;
-  save("key", key);
-  S.ui.error = null;
-  S.ui.view = "feed";
   notify();
 }
 

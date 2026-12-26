@@ -2,32 +2,48 @@
 
 A personal YouTube feed ranked for learning instead of engagement. It covers three topics: startups, mechanical engineering, and go-to-market and sales. Clicking a video plays it in an embedded player beside the list.
 
-This is a standard [Next.js](https://nextjs.org) App Router project in TypeScript, created with `create-next-app`. It has one page and no server-side code or environment variables: everything runs in the browser.
+This is a standard [Next.js](https://nextjs.org) App Router project in TypeScript, created with `create-next-app`. It has one page and one API route. The route forwards requests to the YouTube Data API and adds the API key, which is read from an environment variable and never sent to the browser.
 
 ## Run it
 
 ```sh
 npm install
+cp .env.example .env.local   # then put your key in it
 npm run dev
 ```
 
-Open <http://localhost:3000>. On first load the page asks for a YouTube Data API v3 key and walks through creating one. The key is free and stays in your browser's local storage. Restrict it in Google Cloud to the YouTube Data API and to the addresses you serve the site from, for example `http://localhost:3000/*` and your production domain. The first load uses about 165 of the 10,000 free units a day.
+Open <http://localhost:3000>. The first load uses about 165 of the 10,000 free units a day.
+
+## API key
+
+The app needs one environment variable:
+
+| Variable | Value |
+| --- | --- |
+| `YOUTUBE_API_KEY` | A YouTube Data API v3 key |
+
+To create a key, make a project at <https://console.cloud.google.com>, enable **YouTube Data API v3** under APIs & Services, then create an API key under Credentials. Restrict the key to the YouTube Data API. Leave its application restriction as None: requests come from the server, so a website restriction would block them.
+
+If the variable is missing, the page says so and shows these steps.
 
 Other scripts: `npm run build`, `npm start`, `npm run lint`.
 
 ## Deploy
 
-The project deploys to Vercel as is. Import the repository and accept the detected Next.js settings. No environment variables are needed.
+Import the repository on Vercel and accept the detected Next.js settings. Add `YOUTUBE_API_KEY` under the project's Settings, Environment Variables, then redeploy.
+
+The `/api/youtube` route is public, like the rest of the site. It only forwards the five read-only resources the feed uses, but anyone who finds the URL can spend the key's daily quota. Turn on Vercel's deployment protection if that matters to you.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
 | `app/` | Root layout, the single page, global styles |
+| `app/api/youtube/[resource]/route.ts` | Forwards YouTube Data API requests and adds the key |
 | `components/` | Client components: header, player, feed list, score breakdown, sources and tuning |
 | `lib/seeds.ts` | Topics, the starting channels, and the searches used to find new ones |
 | `lib/scoring.ts` | Feature extraction, the learning score, and the feed re-rank |
-| `lib/youtube.ts` | YouTube Data API calls, refresh, comment evidence, source discovery |
+| `lib/youtube.ts` | Calls to the API route, refresh, comment evidence, source discovery |
 | `lib/store.ts` | App state, local storage, and the actions components call |
 | `lib/player.ts` | The embedded YouTube player and watch-progress tracking |
 
@@ -56,8 +72,8 @@ The 57 starting channels are in `lib/seeds.ts`. Their handles have not been chec
 
 ## Data
 
-Watch history, ratings, sources and the API key live in the browser's local storage for the address the site is served from. Use **Download my data** before changing browser or domain.
+Watch history, ratings, sources and cached videos live in the browser's local storage for the address the site is served from. Use **Download my data** before changing browser or domain.
 
 ## Status
 
-Tested in Chromium against a mocked YouTube Data API. Not yet run against the real API or a real embedded player.
+Tested in Chromium against a mocked YouTube Data API. The API route has been run against the real API only with an invalid key, to confirm errors pass through. The feed has not yet run with a real key or a real embedded player.

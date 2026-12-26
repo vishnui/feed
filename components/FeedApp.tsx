@@ -14,15 +14,16 @@ import SourcesPanel from "./SourcesPanel";
 const SIX_HOURS = 6 * 3600e3;
 
 /**
- * The whole app is client-side: sources, cached videos, ratings and the API
- * key live in local storage. The server renders only the empty frame.
+ * The interface is client-side: sources, cached videos and ratings live in
+ * local storage, and the server renders only the empty frame. YouTube calls
+ * go through the /api/youtube route, which holds the API key.
  */
 export default function FeedApp() {
   const version = useStore();
   const ready = version >= 0;
 
   useEffect(() => {
-    if (S.key && Date.now() - S.meta.lastRefresh > SIX_HOURS) void refresh();
+    if (Date.now() - S.meta.lastRefresh > SIX_HOURS) void refresh();
     window.addEventListener("beforeunload", saveProgress);
     return () => window.removeEventListener("beforeunload", saveProgress);
   }, []);
@@ -62,10 +63,10 @@ export default function FeedApp() {
         <section aria-live="polite">
           {S.ui.view === "sources" ? (
             <SourcesPanel />
-          ) : S.key ? (
-            <FeedList />
-          ) : (
+          ) : S.ui.keyMissing ? (
             <Setup />
+          ) : (
+            <FeedList />
           )}
         </section>
       </main>

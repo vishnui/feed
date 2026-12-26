@@ -17,10 +17,11 @@ import {
 import type { CatKey, DiscoveredChannel, Source, Video } from "./types";
 
 /* ------------------------------------------------------------------
-   YouTube Data API v3, called straight from the browser with the
-   visitor's own key. Each call's quota cost is counted as it is made.
+   YouTube Data API v3, reached through this app's /api/youtube route,
+   which adds the server's API key. Each call's quota cost is counted
+   as it is made.
    ------------------------------------------------------------------ */
-const API = "https://www.googleapis.com/youtube/v3/";
+const API = "/api/youtube/";
 
 class ApiError extends Error {
   constructor(
@@ -37,20 +38,22 @@ interface ApiErrorBody {
 }
 
 async function yt<T>(path: string, params: Record<string, string | number | undefined>, cost: number): Promise<T> {
-  const u = new URL(API + path);
+  const u = new URL(API + path, location.origin);
   for (const k of Object.keys(params)) {
     const v = params[k];
     if (v != null) u.searchParams.set(k, String(v));
   }
-  u.searchParams.set("key", S.key);
   let r: Response;
   try {
     r = await fetch(u);
   } catch {
-    throw new ApiError("network", "Could not reach the YouTube API. Check your connection and try again.");
+    throw new ApiError("network", "Could not reach the server. Check your connection and try again.");
   }
-  spend(cost);
-  if (r.ok) return (await r.json()) as T;
+  if (r.ok) {
+    spend(cost);
+    S.ui.keyMissing = false;
+    return (await r.json()) as T;
+  }
   let body: ApiErrorBody = {};
   try {
     body = (await r.json()) as ApiErrorBody;
@@ -59,6 +62,8 @@ async function yt<T>(path: string, params: Record<string, string | number | unde
   }
   const er = body.error || {};
   const reason = er.errors?.[0]?.reason || er.status || String(r.status);
+  // Requests the route turned away before calling YouTube cost nothing.
+  if (reason !== "keyMissing" && reason !== "upstream") spend(cost);
   throw new ApiError(reason, er.message || r.statusText, r.status);
 }
 
@@ -67,14 +72,15 @@ function explain(e: unknown): string {
   if (!(e instanceof ApiError)) return "Something went wrong: " + (e instanceof Error ? e.message : String(e));
   const m = (e.message || "").toLowerCase();
   if (e.reason === "network") return e.message;
+  if (e.reason === "upstream") return "The server could not reach the YouTube API. Try again in a moment.";
   if (/quota|ratelimit|dailylimit/i.test(e.reason)) {
     return "Today's YouTube API allowance is used up. It resets at midnight Pacific time. Cached videos still work.";
   }
   if (m.includes("api key not valid") || e.reason === "keyInvalid") {
-    return "YouTube rejected that API key. Check that you copied the whole key, then save it again under Sources & tuning.";
+    return "YouTube rejected the API key in YOUTUBE_API_KEY. Check that the whole key was copied into the environment variable, then redeploy.";
   }
   if (m.includes("referer") || m.includes("referrer")) {
-    return `This key is restricted to other websites. In Google Cloud, add ${location.origin}/* to the key's allowed websites.`;
+    return "This key has a website restriction, which blocks calls made from the server. In Google Cloud, set the key's application restriction to None and restrict it to YouTube Data API v3 instead.";
   }
   if (/accessNotConfigured|SERVICE_DISABLED/i.test(e.reason) || m.includes("has not been used") || m.includes("is disabled")) {
     return "YouTube Data API v3 is not enabled for this key's project. Enable it in Google Cloud (APIs & Services, Library), wait a minute, then refresh.";
@@ -82,10 +88,21 @@ function explain(e: unknown): string {
   return "YouTube API error: " + (e.message || e.reason);
 }
 
+/** Record a failed run. A missing server key shows the setup panel instead of an error. */
+function fail(e: unknown) {
+  if (e instanceof ApiError && e.reason === "keyMissing") {
+    S.ui.keyMissing = true;
+    S.ui.error = null;
+  } else {
+    S.ui.error = explain(e);
+  }
+  S.ui.status = "";
+}
+
 /** Errors that will repeat on every call, so the whole run should stop. */
 function isFatal(e: unknown): boolean {
   if (!(e instanceof ApiError)) return true;
-  if (e.reason === "network") return true;
+  if (e.reason === "network" || e.reason === "keyMissing" || e.reason === "upstream") return true;
   if (e.status === 400 && /key/i.test(e.message || "")) return true;
   return e.status === 403 && !/commentsDisabled|playlist|videoNotFound|forbidden$/i.test(e.reason);
 }
@@ -173,7 +190,7 @@ async function fetchDetails(ids: string[]): Promise<Video[]> {
 
 /** Look up new channels, read each channel's latest uploads, and score any video not yet cached. */
 export async function refresh() {
-  if (S.ui.busy || !S.key) return;
+  if (S.ui.busy) return;
   S.ui.busy = true;
   S.ui.error = null;
   notify(false);
@@ -211,8 +228,7 @@ export async function refresh() {
       await commentPass();
     }
   } catch (e) {
-    S.ui.error = explain(e);
-    S.ui.status = "";
+    fail(e);
   } finally {
     S.ui.busy = false;
     notify();
@@ -251,7 +267,7 @@ interface SearchList {
 
 /** Search YouTube, score the results with the learning score, and rank the channels behind the best ones. */
 export async function discover(cat: CatKey, custom?: string) {
-  if (S.ui.busy || !S.key) return;
+  if (S.ui.busy) return;
   const queries = custom ? [custom] : DISCOVER[cat];
   S.ui.busy = true;
   S.ui.error = null;
@@ -291,8 +307,7 @@ export async function discover(cat: CatKey, custom?: string) {
     S.ui.discover = { cat, chans: chans.slice(0, 12) };
     S.ui.status = "";
   } catch (e) {
-    S.ui.error = explain(e);
-    S.ui.status = "";
+    fail(e);
   } finally {
     S.ui.busy = false;
     notify();

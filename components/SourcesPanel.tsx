@@ -19,7 +19,6 @@ import {
 } from "@/lib/store";
 import type { CatKey, Source, WeightKey } from "@/lib/types";
 import { addDiscovered, discover, refresh } from "@/lib/youtube";
-import { submitKey } from "./Setup";
 
 const SLIDERS: [WeightKey, string, string][] = [
   ["depth", "Depth", "Favours 8 to 50 minute videos over clips"],
@@ -75,12 +74,11 @@ function onImport(e: ChangeEvent<HTMLInputElement>) {
   if (file) void file.text().then(importData);
 }
 
-/** Ranking weights, source discovery, the source list, and the API key. */
+/** Ranking weights, source discovery, the source list, and backups. */
 export default function SourcesPanel() {
   useStore();
   const avg = averageScores();
   const found = S.ui.discover;
-  const noKey = !S.key;
 
   return (
     <>
@@ -141,7 +139,7 @@ export default function SourcesPanel() {
         </p>
         <div className="row">
           {CAT_KEYS.map((k) => (
-            <button key={k} className="btn small" data-act="discover" data-id={k} disabled={noKey || S.ui.busy} onClick={() => void discover(k)}>
+            <button key={k} className="btn small" data-act="discover" data-id={k} disabled={S.ui.busy} onClick={() => void discover(k)}>
               <i className={"dot " + k} /> {CATS[k].label} (300 units)
             </button>
           ))}
@@ -149,7 +147,7 @@ export default function SourcesPanel() {
         <form className="row gap-top" onSubmit={onSearch}>
           <input className="field grow" id="disc-q" name="q" placeholder="Or search one subject, such as: bolted joint design" aria-label="Subject to search" />
           <CatSelect id="disc-cat" label="Topic for this search" />
-          <button className="btn small" disabled={noKey || S.ui.busy}>
+          <button className="btn small" disabled={S.ui.busy}>
             Search (100 units)
           </button>
         </form>
@@ -243,20 +241,8 @@ export default function SourcesPanel() {
       </div>
 
       <div className="panel">
-        <h2>API key and data</h2>
-        <form className="row" onSubmit={submitKey}>
-          <input
-            className="field grow"
-            id="key-input"
-            name="key"
-            type="password"
-            autoComplete="off"
-            placeholder={S.key ? "Key saved. Paste a new one to replace it" : "AIza…"}
-            aria-label="YouTube Data API key"
-          />
-          <button className="btn small">Save key</button>
-        </form>
-        <div className="row gap-top">
+        <h2>Your data</h2>
+        <div className="row">
           <button className="btn small" onClick={onExport}>
             Download my data
           </button>
